@@ -125,7 +125,7 @@
   function judge(coolStats, patches, w) {
     let hol = 0, hs = 0;
     w.type.forEach((t, i) => { if (t === 'h') { hol++; if (!w.dead[i]) hs++; } });
-    const needH = Math.ceil(hol * 0.75);
+    const needH = Math.ceil(hol * 0.6);
     const r = { pct: coolStats.pct, patches, camp: !w.campBurnt, hollow: hs, hollowTotal: hol, needH };
     r.pctOK = r.pct >= PCT_MIN && r.pct <= PCT_MAX;
     r.patchOK = patches >= NEED_PATCH;
@@ -172,6 +172,7 @@
     const msg = el('div', { class: 'burn-msg', 'aria-live': 'polite' });
     const endBtn = el('button', { class: 'btn btn-sun btn-big', type: 'button' }, '🌡️ Season ends');
     const resetBtn = el('button', { class: 'btn btn-light', type: 'button' }, '↺ Start again');
+    const fastBtn = el('button', { class: 'btn btn-light', type: 'button', 'aria-pressed': 'false' }, '⏩ Fast: off');
 
     function later(fn, ms) { const id = setTimeout(() => { if (!destroyed) fn(); }, ms / speed); timeouts.push(id); return id; }
 
@@ -368,10 +369,17 @@
           line(r.camp, r.camp ? '🏕️ The camp is safe.' : '🏕️ The wildfire reached the camp.'),
           line(r.hollowOK, `🌳 Habitat trees saved: ${r.hollow} of ${r.hollowTotal} (you need ${r.needH}).`),
           line(r.pctOK, `🌾 Your cool burn covered ${r.pct}% of the grass: ${pctWord}.`),
-          line(r.patchOK, r.patchOK ? '🟨 Enough unburnt refuge patches were left for animals.' : '🟨 Too few unburnt refuge patches were left for animals.')));
-      if (!r.pass) box.append(el('p', { class: 'muted small' }, 'Press "Start again" and try a different pattern. Think about where the wildfire has to pass to reach the camp.'));
+          line(r.patchOK, r.patchOK ? '🌿 Enough unburnt refuge patches were left for animals.' : '🌿 Too few unburnt refuge patches were left for animals.')));
+      if (!r.pass) {
+        const tip = r.pct < PCT_MIN ? 'Light more of your sticks, and spread them out over the map.'
+          : r.pct > PCT_MAX ? 'Too much ground burnt. Light fires further apart so they stay small.'
+          : (!r.camp || !r.hollowOK) ? 'Think about where the wildfire has to pass to reach the camp and the habitat trees. Burnt ground slows it down.'
+          : 'Leave some separate islands of unburnt grass. Do not light one long line or one big blob.';
+        box.append(el('p', { class: 'muted small' }, 'Press "Start again" and try a new pattern. ' + tip));
+      }
       else box.append(el('p', { class: 'muted small' }, 'Small, patchy cool burns cut the fuel in the right places, so the late wildfire was weaker and stopped.'));
       msg.className = 'burn-msg'; msg.replaceChildren(box);
+      try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
       setPhase(r.pass ? '✅ Mission complete: you built a mosaic.' : '↺ Press "Start again" to try another pattern.', r.pass ? 'good' : 'cool');
       if (r.pass) { ER.sfx.good(); if (!passed) { passed = true; try { onPass(); } catch (e) { console.error(e); } } } else ER.sfx.bad();
     }
@@ -399,6 +407,10 @@
     });
     endBtn.addEventListener('click', () => { ER.sfx.tap(); endSeason(); });
     resetBtn.addEventListener('click', () => { ER.sfx.tap(); reset(); });
+    fastBtn.addEventListener('click', () => {
+      speed = speed > 1 ? 1 : 5;
+      fastBtn.textContent = speed > 1 ? '⏩ Fast: on' : '⏩ Fast: off'; fastBtn.setAttribute('aria-pressed', speed > 1 ? 'true' : 'false');
+    });
 
     const legendItem = (sw, txt) => el('span', { class: 'burn-leg' }, el('i', { class: 'burn-sw', style: sw }), txt);
     const legend = el('div', { class: 'burn-legend' },
@@ -406,7 +418,7 @@
       legendItem({ background: '#4b3d34' }, 'burnt'), el('span', { class: 'burn-leg' }, '🌳 tree'), el('span', { class: 'burn-leg' }, '🐨 habitat tree'),
       legendItem({ background: '#4a8fc2' }, 'river'), el('span', { class: 'burn-leg' }, '🏕️ camp'), el('span', { class: 'burn-leg' }, '⚡ lightning will strike here'));
     const goal = el('div', { class: 'burn-goal' },
-      el('b', {}, '🎯 To win: '), `camp safe · ${Math.ceil(8 * 0.75)} of 8 habitat trees saved · ${PCT_MIN}% to ${PCT_MAX}% of grass cool-burnt · at least ${NEED_PATCH} unburnt patches left for animals`);
+      el('b', {}, '🎯 To win: '), `camp safe · ${Math.ceil(8 * 0.6)} of 8 habitat trees saved · ${PCT_MIN}% to ${PCT_MAX}% of grass cool-burnt · at least ${NEED_PATCH} unburnt patches left for animals`);
 
     const node = el('div', { class: 'burn-game' },
       el('div', { class: 'burn-bar' },
@@ -416,7 +428,7 @@
       phase,
       el('div', { class: 'burn-canvas-wrap' }, canvas),
       legend,
-      el('div', { class: 'row-center' }, endBtn, resetBtn),
+      el('div', { class: 'row-center burn-btns' }, endBtn, fastBtn, resetBtn),
       msg);
     reset();
     raf = requestAnimationFrame(frame);
@@ -454,12 +466,12 @@
     fact: 'Aboriginal rangers in northern Australia lead savanna burning: cool fires lit in the early dry season leave a mosaic of burnt and unburnt ground, so late-season wildfires are smaller and the program also cuts greenhouse gas emissions.',
     hints: [
       'Fire runs fast through thick dry grass but slows down in ground that was burnt earlier and has only regrown low. Look at the river: where could the wildfire get across it to reach the camp?',
-      'Light small fires in patches, not one huge blob. Put some where the fire has to pass (the gaps in the river) and some around the habitat trees (🐨). Leave plenty of ground unburnt for animals.',
+      'Light small fires as spaced-out dots, not one big blob or one solid line. Try a few between the lightning and the river, and a few near the river and the habitat trees (🐨). Leave islands of grass unburnt. You do not need all 10 sticks.',
     ],
     answerKey() {
       return ER.keyList([
         'Mission A: Cool burn = lit in the cool early dry season, low flames, patchy mosaic, ground damp, led by people who read Country. Wildfire = burns hot in the late dry season, spreads fast and wide, burns the canopy and kills hollow trees, fed by years of built-up fuel.',
-        'Mission B: Wildfire starts on the left and is pushed east to the camp. Light a few small patches where the fire must cross (the gaps in the river), some patches around habitat trees, and a few more spread out. Aim for roughly a quarter to just over a half of the grass burnt, with plenty of unburnt patches left. A line of small patches between the lightning side and camp works well.',
+        'Mission B: the wildfire starts on the left (the lightning marks) and is pushed east to the camp. A design that wins: two spaced-out columns of small fires, one just right of the lightning (about column 4) and one at the river (about column 9), 6 or 7 fires in all, each 2 to 3 squares apart. Many other patterns work. You need the camp safe, 5 of 8 habitat trees saved, 25-60% of the grass burnt and at least 3 separate unburnt patches. One big blob or one long solid line fails.',
         'Mission C: 7 cells are burnt out of 20, which is 35%. 40% of 20 cells is 8 cells.',
         'Quiz: cool burns stay low and slow because the ground is damp; they cut fuel so later fires are smaller and cooler.',
       ]);
@@ -515,7 +527,7 @@
             { icon: '🎯', text: 'Goals: keep the camp 🏕️ safe, save most habitat trees 🐨, and leave a patchy mosaic (not too little burnt, not too much).' },
             { icon: '⚡', text: 'When you press Season ends, lightning starts a hot wildfire at the ⚡ spots on the left.' },
             { icon: '🧩', text: 'Why a mosaic works: burnt patches have little fuel left, so the wildfire slows down there.' },
-            { icon: '🟨', text: 'Unburnt patches (3 or more grass cells joined together) are safe homes for animals.' },
+            { icon: '🌿', text: 'Unburnt patches (3 or more grass cells joined together) are safe homes for animals.' },
           ],
           tip: 'Model: simplified numbers. Real burning is planned by knowledge holders of each Country. Teachers can invite local Aboriginal knowledge holders or the local AECG.',
         }),

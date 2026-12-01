@@ -14,7 +14,7 @@
   };
   const CAL = ['grow', 'grow', 'flower', 'dormant', 'grow', 'grow', 'flower', 'dormant', 'grow', 'grow', 'flower', 'dormant'];
   const NEED = [42, 44, 49, 44, 49, 52, 57, 49, 52, 57, 62, 52];
-  const R = 0.8, REPLANT_BACK = 0.25, REPLANT_BOOST = 1.5, REST_BOOST = 1.3, CRASH_AT = 0.15, CRASH_MULT = 0.2, GOAL = 0.6;
+  const R = 0.8, REPLANT_BACK = 0.25, REPLANT_BOOST = 1.25, REST_BOOST = 1.3, CRASH_AT = 0.15, CRASH_MULT = 0.2, GOAL = 0.6;
 
   function start() {
     return { season: 0, pops: PATCHES.map((p) => p.start), over: null, hist: [PATCHES.map((p) => p.start)], mood: 3, food: 0, need: NEED[0], res: null };
@@ -69,13 +69,13 @@
     code: { letter: 'U', number: 3 },
     fact: 'Aboriginal and Torres Strait Islander Peoples built harvesting rules from deep knowledge of how fast plants and animals grow and breed. In many places these rules include taking only what is needed, replanting, resting patches, and seasonal limits, such as for turtle and dugong hunting in the Torres Strait.',
     hints: [
-      'Add up what is needed in the season. Dig a share of it from EACH patch instead of emptying one. Tick "Replant tops" whenever you dig: it gives some tubers back and boosts regrowth.',
-      'Look at the season strip. Flowering seasons hurt patches more, and a patch that falls very low almost stops regrowing. Keep every patch healthy and rest one if it drops.',
+      'Read the number after "Need". Split it between the 3 patches, so no patch is dug hard. Aim for a total just above the need: digging much more than the group needs does harm.',
+      'Look at the "Replant tops" tick box on each patch. Then check the season strip: flowering seasons hurt more, and a patch that falls very low almost stops regrowing. Rest a patch that is dropping.',
     ],
     answerKey() {
       return ER.keyList([
         'Mission A: Leave the tops in the ground = buried pieces grow into new plants; Rest a patch = the patch gets a break to recover; No egg collecting = young hatch and numbers stay up; Only take what the group needs = plenty stays behind; Share by kinship rules = fair shares, nobody over-takes.',
-        'Mission B (example win; the dig numbers reset each season): every season dig about one third of the food needed from EACH patch (needed 42 means about 14 each), tick Replant tops on every patch, never dig a patch to zero. Resting one patch and rotating also works with replanting.',
+        'Mission B (example win; the dig numbers reset each season): every season dig about one third of the food needed from EACH patch (needed 42 means about 14 each), tick Replant tops on every patch, and do not overshoot the need by much (digging 25% extra every season crashes a patch). Without Replant tops the smallest patch is wiped out around season 8. Resting one patch in turn also works, with replanting. The dig numbers and ticks are kept from season to season, so only small changes are needed.',
         'Mission C: 100 tubers each season (25% of 400); 15 tubers per family (120 / 8); 70 (% left: 300 - 90 = 210, and 210 / 300 = 70%).',
         'Quiz: the protocols match how fast plants and animals regrow and breed.',
       ]);
@@ -124,7 +124,7 @@
         }));
 
       /* ---------- Mission B: harvest game ---------- */
-      let st = HV.start();
+      let st = HV.start(), replantRuns = 0;
       const orders = PATCHES.map(() => ({ dig: 0, replant: false, rest: false }));
       const chart = ER.liveChart({ w: 560, h: 250, xmax: 12, xstep: 1, ymax: 120, ystep: 20, xlabel: 'Season', ylabel: 'Tubers' });
       const seriesOf = () => PATCHES.map((p, i) => ({ name: p.name, color: COLORS[i], pts: st.hist.map((h, s) => [s, h[i]]) }));
@@ -164,7 +164,7 @@
         replantCb.addEventListener('change', () => { ER.sfx.tap(); orders[i].replant = replantCb.checked; refresh(); });
         restBtn.addEventListener('click', () => { ER.sfx.tap(); orders[i].rest = !orders[i].rest; if (orders[i].rest) orders[i].dig = 0; refresh(); });
         const node = el('div', { class: 'harvest-patch' },
-          el('div', { class: 'harvest-phead' }, icon, el('div', {}, el('h4', {}, p.name), el('div', { class: 'muted small' }, 'Started at ' + p.start)), popTxt),
+          el('div', { class: 'harvest-phead' }, icon, el('div', {}, el('h4', {}, p.name), el('div', { class: 'muted small' }, 'Start: ' + p.start)), popTxt),
           field, bar, status,
           el('div', { class: 'harvest-dig' }, el('span', { class: 'harvest-diglabel' }, 'Dig:'), minus, num, plus),
           slider, left,
@@ -224,33 +224,39 @@
         const need = NEED[s];
         meterFill.style.width = Math.min(100, (planned / need) * 100) + '%';
         meterFill.className = 'harvest-meter-fill ' + (planned >= need ? 'ok' : 'bad');
-        meterTxt.textContent = over ? '' : planned >= need ? `🧺 Planned ${planned} of ${need} needed. The group will eat.` : `🧺 Planned ${planned} of ${need} needed. Not enough yet!`;
+        meterTxt.textContent = over ? 'Run finished. Press Play again below.' : planned >= need ? `🧺 Season ${st.season + 1} ${type.icon} ${type.name.split(' ')[0]}: digging ${planned} of ${need} needed. The group will eat.` : `🧺 Season ${st.season + 1} ${type.icon} ${type.name.split(' ')[0]}: digging ${planned} of ${need} needed. Not enough yet!`;
         moodBox.replaceChildren(el('span', { class: 'harvest-mood-face' }, MOODS[st.mood]), el('small', {}, 'Community mood'));
         nextBtn.disabled = over;
-        nextBtn.textContent = st.season >= 11 ? '🏁 Finish the final season' : '➡️ Next season';
+        nextBtn.textContent = over ? '➡️ Next season' : st.season >= 11 ? '🏁 Finish the final season' : '➡️ Next season';
         chart.show(seriesOf());
         showResult();
       }
 
+      let wasOver = false;
       function showResult() {
         const o = st.over;
-        if (!o) { resultBox.hidden = true; return; }
+        if (!o) { resultBox.hidden = true; wasOver = false; return; }
         const f = st.food, n = st.need, s = st.season;
+        const low = PATCHES.filter((p, i) => st.pops[i] < GOAL * p.start).map((p) => p.name);
+        const noRep = replantRuns === 0 ? ' You never ticked Replant tops.' : '';
+        const g = st.gone || 0, gr = (st.res && st.res[g]) || { left: 0 };
         const msgs = {
-          hunger: [`😢 The group went hungry in season ${s}.`, `You collected ${f} 🍠 but ${n} were needed. The patches were too low to feed everyone. Press Play again: replant tops, and do not dig one patch too hard.`],
-          gone: [`💥 ${PATCHES[st.gone || 0].name} was wiped out in season ${s}.`, 'With no tubers or tops left, nothing can grow back. No harm done: press Play again. Next time dig a little from EACH patch and tick Replant tops.'],
-          weak: [`⚠️ Everyone ate, but ${PATCHES.filter((p, i) => st.pops[i] < GOAL * p.start).map((p) => p.name).join(' and ')} finished below the 60% line.`, 'Those patches are not ready for next time. Press Play again. Try Replant tops every time, and rest a low patch.'],
-          win: ['🎉 Harvest Rules complete!', 'You fed the group in all 12 seasons and kept every patch above 60% of its start. That is sustainable harvesting.'],
+          hunger: [`😢 The group went hungry in season ${s}.`, `You dug ${f} 🍠 but ${n} were needed. The patches were too low to feed everyone: ${PATCHES.map((p, i) => p.name + ' ' + st.prev[i] + ' → ' + st.pops[i]).join(', ')}.${noRep} Spread the digging and keep each patch healthy.`],
+          gone: [`💥 ${PATCHES[g].name} was wiped out in season ${s}.`, `It had ${st.prev ? st.prev[g] : '?'}, you dug it down to ${gr.left}, and it was too low to grow back.${CAL[s - 1] === 'flower' ? ' Flowering seasons hurt 1.5 times more.' : ''}${noRep} Dig a little from EACH patch, and watch the bars.`],
+          weak: [`⚠️ Everyone ate, but ${low.join(' and ')} finished below the 60% line.`, `Those patches are not ready for next time.${noRep} Try Replant tops, dig less from a low patch, and rest it for a season.`],
+          win: ['🎉 Harvest Rules complete!', 'You fed the group in all 12 seasons and kept every patch above 60% of its start. That is sustainable harvesting: take enough, leave enough, replant, rest.'],
         }[o];
         resultBox.hidden = false;
         resultBox.className = 'card harvest-result ' + (o === 'win' ? 'win' : 'lose');
         resultBox.replaceChildren(el('h4', {}, msgs[0]), el('p', {}, msgs[1]),
           el('div', { class: 'row-center' }, el('button', { class: 'btn btn-aqua', type: 'button', onclick: restart }, '🔄 Play again')));
+        if (!wasOver) { try { resultBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } }
+        wasOver = true;
       }
 
       function restart() {
         ER.sfx.tap();
-        st = HV.start();
+        st = HV.start(); replantRuns = 0;
         orders.forEach((o) => { o.dig = 0; o.replant = false; o.rest = false; });
         lastTxt.textContent = '';
         refresh();
@@ -260,7 +266,11 @@
       nextBtn.addEventListener('click', () => {
         if (st.over) return;
         const planned = orders.reduce((a, o) => a + (o.rest ? 0 : o.dig), 0), needNow = NEED[st.season];
-        if (planned < needNow) {
+        const maxPossible = st.pops.reduce((a, P) => a + Math.floor(P), 0);
+        if (planned < needNow && maxPossible < needNow) {
+          // Not enough tubers exist at all: dig everything and let the run end honestly (no dead end).
+          orders.forEach((o, i) => { o.rest = false; o.dig = Math.floor(st.pops[i]); });
+        } else if (planned < needNow) {
           lastTxt.textContent = `Not yet! The group needs ${needNow} 🍠 and you planned ${planned}. Dig a little more, from every patch.`;
           ER.sfx.bad(); ER.shake(meterTxt);
           return;
@@ -268,10 +278,11 @@
         const prev = st;
         st = HV.step(prev, orders.map((o) => ({ dig: o.dig, replant: o.replant, rest: o.rest })));
         const t = HV.TYPES[CAL[prev.season]];
-        lastTxt.textContent = `Season ${st.season} (${t.icon}): you dug ${st.food} for ${st.need} needed. Patches now: ${st.pops.join(', ')}.`;
+        lastTxt.textContent = `${t.icon} Season ${st.season}: dug ${st.food} (needed ${st.need}). ` + PATCHES.map((p, i) => `${p.name} ${prev.pops[i]} → ${st.pops[i]}`).join(', ') + (st.over ? '.' : '. Your digs are kept: change them if you need to.');
+        if (orders.some((o) => o.replant && !o.rest && o.dig > 0)) replantRuns++;
         if (st.over === 'win') { done.b = true; check(); }
         try { if (st.over === 'win') ER.sfx.good(); else if (st.over) ER.sfx.bad(); else ER.sfx.tap(); } catch (e) { /* sound never blocks */ }
-        orders.forEach((o) => { o.rest = false; o.dig = 0; });
+        orders.forEach((o) => { o.rest = false; }); // digs and replant ticks carry over: fewer clicks each season
         refresh();
         cards.forEach((c) => { c.node.classList.remove('pulse'); void c.node.offsetWidth; c.node.classList.add('pulse'); });
       });
@@ -280,15 +291,15 @@
         el('div', { class: 'harvest-badge' }, '🔬 Model: simplified numbers. Real harvest rules belong to specific Nations, who hold that knowledge today. Teachers can invite local Aboriginal knowledge holders or the local AECG to share more.'),
         el('ul', { class: 'harvest-how' },
           el('li', {}, '🎯 Feed the group for 12 seasons. End with every patch above its 60% line.'),
-          el('li', {}, '🍠 Each tuber dug is 1 food. Dig a share from EACH patch.'),
+          el('li', {}, '🍠 Each tuber dug is 1 food. Each picture in a patch is 10 tubers. Dig a share from EACH patch.'),
           el('li', {}, '🌿 Replant tops: some tubers go back in, so the patch regrows faster.'),
           el('li', {}, '😴 Rest: no digging this season, extra recovery.')),
         calStrip, seasonInfo,
         el('div', { class: 'harvest-patches' }, cards.map((c) => c.node)),
         el('div', { class: 'card harvest-board' },
           el('div', { class: 'harvest-meter-row' }, moodBox,
-            el('div', { class: 'harvest-meter-box' }, el('div', { class: 'harvest-meter' }, meterFill), meterTxt)),
-          el('div', { class: 'row-center' }, nextBtn, restartBtn),
+            el('div', { class: 'harvest-meter-box' }, el('div', { class: 'harvest-meter' }, meterFill), meterTxt),
+            el('div', { class: 'harvest-btns' }, nextBtn, restartBtn)),
           lastTxt),
         resultBox,
         el('div', { class: 'card harvest-chartcard' }, el('h4', {}, '📈 Tubers in each patch'), chart.node, chart.legend()));

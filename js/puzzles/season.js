@@ -69,7 +69,7 @@
         'A (journal): after Hot Dry comes Storm Season. Fish are running when creeks rise. Green Season = dig tubers. There are 4 seasons.',
         'B (grid): ' + SEASONS.map((s, i) => `${s.name} = ${ACTS[SOL_ACT[i]].replace(/^\S+ /, '')} + ${SIGNS[SOL_SIGN[i]].replace(/^\S+ /, '')}`).join('; ') + '.',
         'C (cloze): flowers, animals and the weather / food or place gets overused / all year round / recover and breed again / Country and its signs / rest fish breeding areas each year.',
-        'C (quiz): "Rotate paddocks and rest each one so plants can regrow."',
+        'C (quiz): "Rest each paddock in turn so plants can regrow."',
       ]);
     },
     build(body, api) {
@@ -129,6 +129,11 @@
         cb.addEventListener('change', () => { li.classList.toggle('used', cb.checked); ER.sfx.tap(); });
         return li;
       }));
+      const markDups = () => [selA, selG].forEach((grp) => {
+        const vals = grp.map((x) => x.value);
+        grp.forEach((x) => x.classList.toggle('dup', x.value !== '' && vals.filter((v) => v === x.value).length > 1));
+      });
+      [...selA, ...selG].forEach((x) => x.addEventListener('change', markDups));
       const fbB = el('p', { class: 'feedback', 'aria-live': 'polite' });
       const btnB = el('button', { class: 'btn btn-aqua btn-big' }, '✔ Check my calendar');
       const gridB = el('div', { class: 'season-grid' }, cells);
@@ -159,7 +164,7 @@
         el('div', { class: 'card' },
           el('h4', {}, '🔍 Crack the calendar'),
           modelNote('This is a different example place from the journal.'),
-          el('p', {}, 'Give each season ', el('b', {}, 'one job'), ' and ', el('b', {}, 'one sign'), '. Each job and sign is used once. The seasons loop, so after ', el('b', {}, 'Hot'), ' comes ', el('b', {}, 'Rain'), ' again.'),
+          el('p', {}, 'Give each season ', el('b', {}, 'one job'), ' and ', el('b', {}, 'one sign'), '. Each job and sign is used once (a red box means you used it twice). The seasons loop, so after ', el('b', {}, 'Hot'), ' comes ', el('b', {}, 'Rain'), ' again.'),
           gridB, el('div', { class: 'row-center' }, btnB), fbB),
         el('div', { class: 'card' },
           el('h4', {}, '📋 Clues'),
@@ -168,14 +173,16 @@
 
       /* ---------- Mission C: Say it right ---------- */
       const blanks = [];
-      const para = el('p', { class: 'season-cloze' });
+      const para = el('div', { class: 'season-cloze' });
       CLOZE.forEach((parts) => {
+        const line = el('p', { class: 'season-sent' });
+        para.append(line);
         parts.forEach((p) => {
-          if (typeof p === 'string') { para.append(p); return; }
+          if (typeof p === 'string') { line.append(p.trim() === '.' ? p : p.replace(/^ /, '')); return; }
           const opts = SEL(p.o);
           const s = el('select', { class: 'season-blank', 'aria-label': 'Blank ' + (blanks.length + 1) }, el('option', { value: '' }, '(' + (blanks.length + 1) + ') choose...'), ...opts.map((o) => el('option', { value: o }, o)));
           blanks.push({ s, a: p.o[p.a] });
-          para.append(s);
+          line.append(s);
         });
       });
       const fbC = el('p', { class: 'feedback', 'aria-live': 'polite' });
@@ -202,12 +209,12 @@
       quizHost.append(ER.quizSeq([{
         q: 'A farm manager asks how to learn from seasonal calendars. Which sentence is a GOOD recommendation?',
         opts: [
-          'Rotate paddocks and rest each one so plants can regrow.',
+          'Rest each paddock in turn so plants can regrow.',
           'Plant the same crop in every paddock all year round.',
           'Add more animals to each paddock to earn more money.',
           'Use a fixed date on the calendar and ignore the weather.',
         ],
-        a: 'Rotate paddocks and rest each one so plants can regrow.',
+        a: 'Rest each paddock in turn so plants can regrow.',
       }], () => { done.c = true; check(); }, '🧠 Recommendation'));
       const nodeC = el('div', { class: 'season-mission' },
         el('div', { class: 'card' },

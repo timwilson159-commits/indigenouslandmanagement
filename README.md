@@ -17,7 +17,7 @@ Students are junior rangers who must show they understand how Aboriginal and Tor
 
 **The ranger gate** needs all six coded letters, then a knowledge check (sort statements by practice) and a **numbers check** (fresh sums every attempt), then a shift cipher (+3) that spells **CARING**.
 
-Rules built in (same as Storm Station): a visible timer; a hint adds 3 minutes; answers can only be revealed after 5 minutes in a room and add 10 minutes; wrong answers only say how many are right, never which; check buttons have a short cooldown so students cannot guess one part at a time.
+Rules built in: a visible timer; a hint adds 3 minutes; answers can only be revealed after 5 minutes in a room and add 10 minutes; wrong answers only say how many are right, never which; check buttons have a short cooldown so students cannot guess one part at a time.
 
 ## Syllabus links (NSW Stage 5, 4.4.2)
 * Sustainable harvesting practices and cultural protocols based on deep ecological understanding: Harvest Rules, Fish Traps, Season Calendar.

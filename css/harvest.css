@@ -11,7 +11,7 @@
 .harvest-seasoninfo { background: #fff; border: 2.5px solid var(--line); border-radius: 12px; padding: 8px 12px; }
 .harvest-need { display: inline-block; background: var(--coral); color: #fff; font-weight: 700; padding: 1px 10px; border-radius: 999px; white-space: nowrap; }
 
-.harvest-patches { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; }
+.harvest-patches { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
 .harvest-patch { border: 3px solid var(--ink); border-radius: 18px; padding: 10px; display: grid; gap: 6px; align-content: start; background: linear-gradient(#e7f9d9, #fff6dc); transition: background 0.4s; min-width: 0; }
 .harvest-patch.is-low { background: linear-gradient(#f4f0c9, #f6e3bf); }
 .harvest-patch.is-crash { background: linear-gradient(#f0d9c2, #d9c3b0); }
@@ -53,17 +53,19 @@
 .harvest-rest.on { background: #cfe8ff; border-color: var(--aqua-dark); }
 .harvest-rest:disabled { opacity: 0.5; cursor: not-allowed; }
 
-.harvest-board { display: grid; gap: 10px; }
-.harvest-meter-row { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.harvest-board { display: grid; gap: 6px; position: sticky; bottom: 6px; z-index: 20; padding: 8px 12px; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18), 0 3px 0 var(--ink); }
+.harvest-meter-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.harvest-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .harvest-mood { display: grid; justify-items: center; }
-.harvest-mood-face { font-size: 2.6rem; line-height: 1; }
-.harvest-mood small { color: var(--muted); font-weight: 600; }
+.harvest-mood-face { font-size: 2rem; line-height: 1; }
+.harvest-mood small { color: var(--muted); font-weight: 600; font-size: 0.7rem; }
 .harvest-meter { height: 22px; border-radius: 12px; background: #fff; border: 3px solid var(--ink); overflow: hidden; }
 .harvest-meter-fill { height: 100%; transition: width 0.25s; }
 .harvest-meter-fill.ok { background: var(--kelp); }
 .harvest-meter-fill.bad { background: var(--coral); }
-.harvest-meter-txt { font-weight: 700; margin-top: 4px; }
-.harvest-last { margin: 0; text-align: center; }
+.harvest-meter-txt { font-weight: 700; margin-top: 2px; font-size: 0.95rem; }
+.harvest-last { margin: 0; text-align: left; line-height: 1.3; }
+.harvest-last:empty { display: none; }
 .harvest-result.win { background: #eafff2; border-color: var(--kelp-dark); }
 .harvest-result.lose { background: #fff0ec; border-color: var(--coral-dark); }
 .harvest-result h4 { margin: 0 0 4px; }
@@ -76,8 +78,26 @@
 @media (max-width: 480px) {
   .harvest-cal { gap: 2px; }
   .harvest-chip b { font-size: 0.72rem; }
-  .harvest-meter-row { grid-template-columns: 1fr; justify-items: center; }
-  .harvest-meter-box { width: 100%; }
+  .harvest-meter-row { grid-template-columns: 1fr; gap: 6px; }
+  .harvest-mood { display: none; }
+  .harvest-btns { justify-content: stretch; flex-wrap: nowrap; }
+  .harvest-btns .btn { flex: 1; padding-left: 8px; padding-right: 8px; }
+  .harvest-last { display: none; }
+  .harvest-board { bottom: 0; border-radius: 14px 14px 0 0; }
 }
 
 .harvest-how { margin: 0; padding: 8px 12px 8px 12px; list-style: none; display: grid; gap: 3px; font-size: 0.92rem; background: #fff; border: 2.5px solid var(--line); border-radius: 12px; }
+
+/* The room frame clips its content (overflow hidden), which stops sticky. Clip keeps the rounded corners but lets the control bar stick to the bottom of the screen. */
+.scene:has(.harvest-pane) { overflow: clip; }
+@supports not selector(:has(*)) { .harvest-board { position: static; } }
+
+@media (min-width: 561px) and (max-width: 1100px) {
+  .harvest-patch { padding: 8px; }
+  .harvest-picon { font-size: 1.4rem; }
+  .harvest-phead { gap: 6px; }
+  .harvest-toggle, .harvest-rest { font-size: 0.85rem; padding: 4px 6px; gap: 6px; }
+  .harvest-mood small { display: none; }
+  .harvest-board .btn-big { font-size: 1rem; padding: 10px 14px; }
+  .harvest-dig { gap: 6px; }
+}

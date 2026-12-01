@@ -41,7 +41,9 @@
 .season-clues li.used .sc-text { text-decoration: line-through; }
 
 /* cloze */
-.season-cloze { font-size: 1.2rem; line-height: 2.4; }
+.season-cloze { font-size: 1.15rem; display: grid; gap: 10px; counter-reset: ss; }
+.season-sent { margin: 0; line-height: 2.3; padding: 4px 10px; border-left: 4px solid var(--sun-dark); background: #fffdf3; border-radius: 8px; }
+.season-cell select.dup { border-color: var(--coral-dark); background: #ffe9e4; }
 .season-blank { font-size: 1.05rem; font-family: var(--font); max-width: 100%; padding: 6px 8px; border-radius: 10px; border: 2px solid #8fb3d9; background: #fffbe8; color: var(--ink); margin: 0 2px; min-height: 40px; }
 .season-blank.ok { background: #d8ffe6; border-color: var(--kelp-dark); }
 .season-find { background: #f1fbf3; }
@@ -52,6 +54,7 @@
 }
 @media (max-width: 560px) {
   .season-j-grid, .season-grid { grid-template-columns: 1fr; }
-  .season-cloze { line-height: 2.6; font-size: 1.1rem; }
+  .season-cloze { font-size: 1.05rem; }
+  .season-sent { line-height: 1.5; }
   .season-blank { width: 100%; display: block; margin: 4px 0; }
 }

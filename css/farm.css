@@ -5,7 +5,14 @@
 .farm-svg rect, .farm-svg path, .farm-svg g { transition: fill 0.8s, opacity 0.8s, stroke 0.8s, stroke-width 0.8s; }
 .farm-item { opacity: 0; transform-box: fill-box; transform-origin: center bottom; transform: scale(0.3); transition: opacity 0.6s, transform 0.5s cubic-bezier(.3,1.6,.5,1); pointer-events: none; }
 .farm-item.on { opacity: 1; transform: scale(1); }
-.farm-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.farm-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.farm-right { display: grid; gap: 10px; min-width: 0; }
+.farm-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.farm-strip .feedback { margin: 4px 0 0; min-height: 1.3em; font-size: 0.92rem; text-align: center; }
+.farm-strip { position: sticky; top: 0; z-index: 5; background: #fff8dc; border: 3px solid var(--sun-dark); border-radius: 14px; padding: 5px 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+.farm-strip-budget { font-size: 1.05rem; margin-right: 6px; }
+.farm-chip { background: #fff; border: 2px solid var(--coral-dark); border-radius: 10px; padding: 1px 8px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.farm-chip.ok { border-color: var(--kelp-dark); background: #e3fbe9; }
 .farm-meters { display: grid; gap: 10px; }
 .farm-meter { display: grid; grid-template-columns: 9.5em 1fr 2.2em; align-items: center; gap: 8px; font-weight: 600; }
 .farm-mlabel { font-size: 0.95rem; }
@@ -16,6 +23,7 @@
 .farm-meter b { text-align: right; font-variant-numeric: tabular-nums; }
 .farm-legend { margin: 2px 0 0; }
 .farm-side { display: grid; gap: 10px; justify-items: center; }
+.farm-side .btn-big { width: 100%; max-width: 360px; }
 .farm-budget { font-size: 1.3rem; font-weight: 700; background: #fff8dc; border: 3px solid var(--sun-dark); border-radius: 14px; padding: 6px 16px; }
 .farm-budget.low { background: #ffe4dc; border-color: var(--coral-dark); }
 .farm-btns { gap: 8px; flex-wrap: wrap; }
@@ -49,10 +57,21 @@
 .farm-otext em { font-style: normal; font-size: 0.8rem; color: var(--aqua-dark); font-weight: 600; }
 .farm-cost { background: var(--sun); border: 2px solid var(--ink); border-radius: 12px; padding: 2px 8px; font-weight: 700; white-space: nowrap; }
 .farm-sentence { line-height: 2.4; margin: 6px 0 12px; }
-.farm-sentence select { font-family: inherit; font-size: 0.95rem; max-width: 100%; padding: 4px 6px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.farm-a .mt-card { min-height: 44px; }
+.farm-c, .farm-a { min-width: 0; }
+.farm-sentence select { font-family: inherit; font-size: 0.95rem; min-height: 44px; max-width: 100%; padding: 4px 6px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
 .farm-quiz { margin-top: 12px; }
 @media (max-width: 720px) {
+  .farm-sentence select { display: block; width: 100%; margin: 2px 0 6px; }
+  .farm-sentence { line-height: 1.6; }
+  .farm-dot { display: none; }
   .farm-top { grid-template-columns: minmax(0, 1fr); }
   .farm-meter { grid-template-columns: 7.5em 1fr 2em; }
   .farm-opts { grid-template-columns: minmax(0, 1fr); }
+}
+
+.farm-eval2 { min-height: 44px; padding: 4px 14px; font-size: 0.95rem; }
+@media (max-width: 1180px) {
+  .farm-top { grid-template-columns: minmax(0, 1fr); }
+  .farm-svg { max-height: 230px; }
 }

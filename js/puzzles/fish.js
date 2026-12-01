@@ -6,10 +6,10 @@
   const MOUTH = { c0: 14, c1: 15, row: 11 };     // opening from the river into the pond
   const POND = { c0: 12, c1: 17, r0: 12, r1: 13 };
   const BUDGET = 30;
-  let NEED = 8;                                // fish the community needs each season
+  let NEED = 6;                                // fish the community needs each season
   const START = { J: 18, M: 16, L: 34 };          // river stock at the start (juvenile, medium, large)
   const START_TOTAL = START.J + START.M + START.L;
-  const HEALTHY = 0.75;                           // stock must stay at or above this share of the start
+  const HEALTHY = 0.7;                            // stock must stay at or above this share of the start
   const SEASONS = 3;
   const P = { birth: 1.5, cap: 130, ls: 0.75 };
   const GAPS = { none: 0, small: 2, medium: 3, large: 4 }; // fish SMALLER than this size slip out (1 young, 2 medium, 3 large)
@@ -213,12 +213,12 @@
     fact: 'Stone fish traps like Baiame’s Ngunnhu at Brewarrina (NSW) and the Budj Bim eel systems of the Gunditjmara Peoples (Victoria, World Heritage listed in 2019) are thousands of years old. Their walls, gaps and ponds guided fish, let young fish go and worked with the flow of the water.',
     hints: [
       'Mission B: fish drift DOWNSTREAM with the water and slide along walls. Try a wall that starts on the top bank and slopes down towards the pond opening on the bottom bank, and leave water open beside it so the river still flows.',
-      'Mission B: catching nearly every fish empties the river, so a funnel that leaves a little room for some fish to pass is fine. Pick a gap that lets the young fish go, and watch the gauge: it must stay above the line.',
+      'Mission B: catching nearly every fish empties the river, so leave some water open for fish to pass. Pick a gap that lets the young fish go (a large gap lets almost every fish go, so you catch nothing). Read the table after each run: too few caught means guide more fish in, too many adults taken means let more pass.',
     ],
     answerKey() {
       return ER.keyList([
         'Mission A: V-shaped stone walls = guide fish into the pond; a gap = lets small young fish go; harvest in the seasonal run = fish are plentiful and moving; channels and weirs = work with the natural flow; holding pond = keeps fish alive until needed.',
-        'Mission B (one example): a diagonal wall of 8 stones: start at the top bank (column 8, row 1), then go one step right and one down each time to column 15, row 8, so two rows of water stay open above the pond opening, with the Small gap. Many other designs work, but a gap is needed: keeping young fish fails.',
+        'Mission B (one example): a diagonal line of 8 stones. Start at the top bank, about a third of the way across the river, and go one step right and one step down each time. End two rows above the bottom bank, just above the pond opening, so water stays open beside the wall. Choose the Small (or Medium) gap. You need at least 6 fish each season, young fish let go, and the gauge above the line. A Large gap catches nothing and No gap keeps young fish, so both fail.',
         'Mission C: total caught = 24 + 20 + 28 = 72; Season 1 young fish released = 15 of 20 = 75%; Season 3 run minus Season 1 run = 100 - 80 = 20 more fish. Quiz: gaps let young fish grow up (so there are fish next year); timing fishing to the run means fish are plentiful.',
       ]);
     },
@@ -232,7 +232,7 @@
       const notes = ER.notes({
         icon: '📒', title: 'Ranger notes: stone fish traps',
         points: [
-          { icon: '🪨', text: 'Stone fish traps are thousands of years old. Two famous ones are Baiame’s Ngunnhu at Brewarrina (NSW) and the Budj Bim eel channels, weirs and ponds (Gunditjmara Peoples, Victoria).' },
+          { icon: '🧱', text: 'Stone fish traps are thousands of years old. Two famous ones are Baiame’s Ngunnhu at Brewarrina (NSW) and the Budj Bim eel channels, weirs and ponds (Gunditjmara Peoples, Victoria).' },
           { icon: '🌊', text: 'Stone walls steer fish into ponds, where they stay alive until they are needed.' },
           { icon: '🌧️', text: 'Harvest is timed to the seasonal run, when floods or rising water move the fish.' },
           { icon: '🐟', text: 'Gaps and gates let small, young fish go, so there are fish next year.' },
@@ -278,12 +278,12 @@
       const ctx = canvas.getContext('2d');
       const live = el('div', { class: 'live-line', 'aria-live': 'polite' }, msgs.text);
       const stonesPill = el('span', { class: 'fish-pill' });
-      const toolSeg = ER.choice({ label: 'Tool', options: [{ v: 'build', t: '🪨 Place stones' }, { v: 'erase', t: '🧽 Take away' }], value: 'build', onChange: (v) => { tool = v; } });
+      const toolSeg = ER.choice({ label: 'Tool', options: [{ v: 'build', t: '🧱 Place stones' }, { v: 'erase', t: '🧽 Take away' }], value: 'build', onChange: (v) => { tool = v; } });
       const gapSeg = ER.choice({ label: 'Gap in the pond wall (fish smaller than the gap slip out)', options: [{ v: 'none', t: '🚫 No gap' }, { v: 'small', t: 'Small gap' }, { v: 'medium', t: 'Medium gap' }, { v: 'large', t: 'Large gap' }], value: gap, onChange: (v) => { if (!running) gap = v; else gapSeg.set(gap); } });
       let moveView = false;
       const moveBtn = el('button', { class: 'btn btn-light fish-movebtn', onclick: () => { moveView = !moveView; moveBtn.textContent = moveView ? '✋ Moving the view: on (tap to paint again)' : '✋ Move the view: off'; canvas.style.touchAction = moveView ? 'auto' : 'none'; canvas.classList.toggle('moving', moveView); } }, '✋ Move the view: off');
       const runBtn = el('button', { class: 'btn btn-aqua btn-big', onclick: () => startRun() }, '🌊 Let the run come');
-      const fastBtn = el('button', { class: 'btn btn-light', onclick: () => { fast = !fast; fastBtn.textContent = fast ? '⏩ Fast: on' : '⏩ Fast: off'; } }, '⏩ Fast: off');
+      const fastBtn = el('button', { class: 'btn btn-light', onclick: () => { fast = !fast; fastBtn.textContent = fast ? '⏩ Fast: on' : '⏩ Fast: off'; if (running && speed < 40) speed = fast ? 10 : 1; } }, '⏩ Fast: off');
       const skipBtn = el('button', { class: 'btn btn-light', onclick: () => { speed = 40; skipBtn.disabled = true; } }, '⏭ Skip to results');
       skipBtn.disabled = true;
       const undoBtn = el('button', { class: 'btn btn-light', onclick: () => { if (running || !history.length) return; walls = history.pop(); ER.sfx.tap(); refreshStones(); } }, '↩ Undo');
@@ -297,7 +297,7 @@
 
       function refreshStones() {
         const left = BUDGET - M.countWalls(walls);
-        stonesPill.textContent = `🪨 Stones left: ${left} of ${BUDGET}`;
+        stonesPill.textContent = `🧱 Stones left: ${left} of ${BUDGET}`;
         stonesPill.classList.toggle('low', left <= 3);
         undoBtn.disabled = running || !history.length;
         clearBtn.disabled = running;
@@ -387,7 +387,7 @@
         running = true; ER.sfx.tap();
         results = []; tbody.replaceChildren(); stock = Object.assign({}, START); seasonNo = 0;
         walls = walls.slice(); // freeze a copy for the run
-        runBtn.disabled = true; skipBtn.disabled = false; speed = fast ? 4 : 1;
+        runBtn.disabled = true; skipBtn.disabled = false; speed = fast ? 10 : 1;
         gapSeg.set(gap); refreshStones();
         setGauge(1, `River stock: healthy. Adult fish at the start: ${START.M + START.L}.`);
         nextSeason();
@@ -447,7 +447,7 @@
 
       function update() {
         if (!running || !S) return;
-        const n = phase === 'swim' ? (speed === 1 ? 1.5 : speed) : speed;
+        const n = phase === 'swim' ? (speed === 1 ? 3 : speed) : (speed === 1 ? 2 : speed);
         if (phase === 'swim') {
           phaseT += n;
           let k = Math.floor(phaseT); phaseT -= k;
@@ -468,11 +468,11 @@
               else if (f.mode === 'in') wander(f);
             });
           }
-          const left = S.fish.some((f) => f.mode === 'out') || phaseT < 70;
+          const left = S.fish.some((f) => f.mode === 'out') || phaseT < 50;
           if (!left || phaseT > 900) { addRow(results[results.length - 1]); phase = 'between'; phaseT = 0; }
         } else if (phase === 'between') {
           phaseT += Math.max(1, n);
-          if (phaseT > 60) {
+          if (phaseT > 30) {
             stock = results[results.length - 1].next;
             if (seasonNo < M.SEASONS) nextSeason(); else finishRun();
           }
@@ -537,12 +537,12 @@
         ctx.fillStyle = '#9a9486'; ctx.strokeStyle = '#5a554b'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.roundRect(gx, 12 * CELL - 2, 12, gy - gp / 2 - (12 * CELL - 2), 4); ctx.fill(); ctx.stroke();
         ctx.beginPath(); ctx.roundRect(gx, gy + gp / 2, 12, 14 * CELL - 6 - (gy + gp / 2), 4); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#243b55'; ctx.font = '700 13px Fredoka, sans-serif'; ctx.textAlign = 'right';
+        ctx.fillStyle = '#243b55'; ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'right';
         ctx.fillText('pond opening →', MOUTH.c0 * CELL - 12, 11.6 * CELL); ctx.textAlign = 'left';
         ctx.fillText('POND', POND.c0 * CELL + 8, 13.55 * CELL + 2);
         ctx.fillText(gap === 'none' ? 'no gap' : gap + ' gap', (POND.c1 + 1) * CELL + 20, 13.55 * CELL + 2);
         // labels
-        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 13px Fredoka, sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 18px Fredoka, sans-serif';
         ctx.fillText('upstream →', 8, 0.62 * CELL); ctx.textAlign = 'right'; ctx.fillText('→ downstream', w - 8, 0.62 * CELL);
         ctx.fillStyle = '#243b55'; ctx.textAlign = 'left';
         // stones
@@ -560,11 +560,11 @@
             const bob = (f.state === 'swim' || f.state === 'stuck') ? Math.sin(t * 6 + f.wob) * 0.04 : 0;
             fishShape(f.x, f.y + bob, f.ang || 0, f.size, 1);
           });
-          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#243b55'; ctx.lineWidth = 3; ctx.font = '700 16px Fredoka, sans-serif'; ctx.textAlign = 'left';
+          ctx.fillStyle = '#fff'; ctx.strokeStyle = '#243b55'; ctx.lineWidth = 3; ctx.font = '700 21px Fredoka, sans-serif'; ctx.textAlign = 'left';
           const txt = `Season ${seasonNo} of ${M.SEASONS}   🧺 in pond: ${basket}`;
           ctx.strokeText(txt, 8, CH - 10); ctx.fillText(txt, 8, CH - 10);
         } else if (phase === 'idle' && !M.countWalls(walls)) {
-          ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '700 18px Fredoka, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '700 24px Fredoka, sans-serif'; ctx.textAlign = 'center';
           ctx.fillText('Drag on the river to place stones', w / 2, 5.6 * CELL);
         }
       }
@@ -581,14 +581,14 @@
       const fishWrap = el('div', { class: 'fish-canvas-wrap' }, canvas);
       const legend = el('div', { class: 'fish-legend' },
         el('span', {}, el('i', { class: 'fish-dot s1' }), ' young fish'), el('span', {}, el('i', { class: 'fish-dot s2' }), ' medium fish'), el('span', {}, el('i', { class: 'fish-dot s3' }), ' large fish'),
-        el('span', {}, '🪨 stone'));
+        el('span', {}, '🧱 stone'));
       const nodeB = el('div', {},
         el('div', { class: 'card sim-card fish-card' },
-          el('h4', {}, '🪨 Build your fish trap'),
+          el('h4', {}, '🧱 Build your fish trap'),
           el('p', { class: 'muted small' }, `The community needs ${M.NEED} fish each season. Model: simplified numbers.`),
           el('ul', { class: 'fish-how' },
             el('li', {}, '🌊 Fish swim DOWNSTREAM (left to right) and slide along walls.'),
-            el('li', {}, '🪨 Paint walls to steer them to the pond opening. Keep some water open: a wall across the whole river blocks it.'),
+            el('li', {}, '🧱 Paint walls to steer them to the pond opening. Keep some water open: a wall across the whole river blocks it.'),
             el('li', {}, '🕳️ Pick a gap. Fish SMALLER than the gap slip out of the pond: small gap = young fish go, medium = young and medium go, large = only the biggest stay.'),
             el('li', {}, '🎯 Win: 3 seasons with enough fish, young fish let go, and the river gauge above the line.')),
           el('div', { class: 'controls-grid' }, toolSeg.node, gapSeg.node),
@@ -631,7 +631,7 @@
       /* ---------------- tabs + solve ---------------- */
       const tabs = ER.missionTabs([
         { id: 'a', icon: '🔎', label: 'Read the river', goal: 'Learn how stone traps work, then match each feature to its job.', node: nodeA, done: () => done.a },
-        { id: 'b', icon: '🪨', label: 'Build a trap', goal: `Build a trap that catches ${M.NEED}+ fish in each of 3 seasons and keeps the river healthy.`, node: nodeB, done: () => done.b },
+        { id: 'b', icon: '🧱', label: 'Build a trap', goal: `Build a trap that catches ${M.NEED}+ fish in each of 3 seasons and keeps the river healthy.`, node: nodeB, done: () => done.b },
         { id: 'c', icon: '🧮', label: 'Catch numbers', goal: 'Read the catch table and explain why gaps and timing matter.', node: nodeC, done: () => done.c },
       ]);
       function check() {

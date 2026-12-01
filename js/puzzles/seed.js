@@ -27,7 +27,7 @@
   }
 
   /* ---------- Model C: fire interval, fire-sensitive woody plant ---------- */
-  const PM = { start: 100, startAge: 8, K: 300, mature: 7, seeds: 3, decay: 0.03, G: 0.1, danger: 25, hotEst: 0.6, years: 80, graceFrom: 10 };
+  const PM = { start: 100, startAge: 8, K: 300, mature: 7, seeds: 3, decay: 0.03, G: 0.1, danger: 50, hotEst: 0.6, years: 80, graceFrom: 10 };
   function fireSim(interval, type) {
     const hot = type === 'hot', burnt = hot ? 1 : 0.7, est = hot ? PM.hotEst : 1;
     const ages = new Array(70).fill(0);
@@ -77,7 +77,7 @@
     fact: 'Smoke water is used in plant nurseries because chemicals in smoke, such as karrikins, trigger many Australian seeds to germinate. Aboriginal and Torres Strait Islander Peoples have long used fire with deep knowledge of which plants on their Country need it.',
     hints: [
       'Mission B: you need ALL four treatments for Wattle, Banksia and Kangaroo grass. Use "Run all 4 trays" to save time, then read your table. For a percentage, divide the germinated seeds by 20 and times by 100.',
-      'Mission C: a Banksia-like plant needs about 7 years to make seed, and fire kills the adult plants. Too many fires and the line drops to zero. Too few and old plants die out. Look for a middle choice where the green line stays above the red danger line.',
+      'Mission C: a Banksia-like plant needs about 7 years to make seed, and fire kills the adult plants. Too many fires and the line drops to zero. Too few and old plants die out. Look for a middle choice where the green line stays above the red danger line. Start with the cool, patchy burn: hot fires are harder on plants, so they need a longer gap.',
     ],
     answerKey() {
       const q = (s, t) => germ(SPECIES.findIndex((x) => x.id === s), TREATMENTS.findIndex((x) => x.id === t));
@@ -147,7 +147,7 @@
         s.icon + ' ' + s.name + (s.need ? '' : ' (bonus)')));
       const trBtns = TREATMENTS.map((t, i) => el('button', { type: 'button', class: 'seg-btn seed-trbtn', onclick: () => { if (!busy) { curTr = i; ER.sfx.tap(); refreshSel(); } } }, t.icon + ' ' + t.name));
       const trDesc = el('p', { class: 'muted small seed-desc' });
-      const cells = Array.from({ length: TRAY }, () => el('span', { class: 'seed-cell' }, el('i', { class: 'seed-pip' })));
+      const cells = Array.from({ length: TRAY }, () => el('span', { class: 'seed-cell' }, el('i', { class: 'seed-pip' }), el('span', { class: 'seed-shoot' })));
       const trayEl = el('div', { class: 'seed-tray', 'aria-label': 'Tray of 20 seeds' }, cells);
       const weekEl = el('div', { class: 'seed-week' }, 'Pick a plant and a treatment, then press Run.');
       const countEl = el('div', { class: 'seed-count' }, '');
@@ -165,7 +165,7 @@
         const r = results[si][ti];
         const order = sproutOrder(si, ti);
         const set = new Set(r == null ? [] : order.slice(0, r));
-        cells.forEach((c, i) => { c.classList.toggle('sprout', set.has(i)); c.classList.remove('pop'); c.firstChild.textContent = set.has(i) ? '🌱' : ''; });
+        cells.forEach((c, i) => { c.classList.toggle('sprout', set.has(i)); c.classList.remove('pop'); c.lastChild.textContent = set.has(i) ? '🌱' : ''; });
         weekEl.textContent = r == null ? 'Tray ready: 20 seeds, same soil, same light, same warmth.' : `Finished: ${SPECIES[si].name} + ${TREATMENTS[ti].name}`;
         countEl.textContent = r == null ? '' : `${r} of ${TRAY} germinated`;
       }
@@ -173,14 +173,16 @@
         if (busy && !cb) return;
         busy = true; refreshSel();
         const order = sproutOrder(si, ti), total = germ(si, ti);
-        cells.forEach((c) => { c.classList.remove('sprout', 'pop'); c.firstChild.textContent = ''; });
+        cells.forEach((c) => { c.classList.remove('sprout', 'pop'); c.lastChild.textContent = ''; });
+        weekEl.textContent = `⏳ Week 0 of ${WEEKS}: ${SPECIES[si].name} + ${TREATMENTS[ti].name}`;
         countEl.textContent = '0 of ' + TRAY;
         let w = 0, shown = 0;
         ER.sfx.tap();
+        try { trayEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
         stopTray = ER.play(() => {
           w++;
           const n = countAtWeek(total, w);
-          for (; shown < n; shown++) { const c = cells[order[shown]]; c.classList.add('sprout', 'pop'); c.firstChild.textContent = '🌱'; }
+          for (; shown < n; shown++) { const c = cells[order[shown]]; c.classList.add('sprout', 'pop'); c.lastChild.textContent = '🌱'; }
           weekEl.textContent = `⏳ Week ${w} of ${WEEKS}: ${SPECIES[si].name} + ${TREATMENTS[ti].name}`;
           countEl.textContent = `${n} of ${TRAY} germinated`;
           if (w >= WEEKS) {
@@ -275,6 +277,7 @@
       const nodeB = el('div', { class: 'seed-pane' },
         el('div', { class: 'seed-model' }, '🔬 Model: simplified numbers. Real seed trials give messier results. Each tray always gives the same result here.'),
         notesB,
+        el('div', { class: 'seed-goal' }, '🎯 ', el('b', {}, 'Goal: '), 'test ', el('b', {}, 'all 4 treatments'), ' on ', el('b', {}, 'Wattle, Banksia and Kangaroo grass'), ' (12 trays). You need the full table to answer the questions. Rainforest tree is a bonus.'),
         el('div', { class: 'card sim-card seed-lab' },
           el('h4', {}, '🧪 Seed lab: choose a plant and a treatment'),
           el('div', { class: 'seed-pick' }, el('b', {}, '1. Plant'), el('div', { class: 'seg' }, spBtns)),
@@ -332,13 +335,13 @@
             stopC = null; runC.disabled = false;
             const j = judge(pts);
             if (j.healthy) {
-              ER.say(verdict, `✅ Healthy: the plants always stayed above the danger line (lowest: ${j.min}).`, 'good');
+              ER.say(verdict, `✅ Healthy: the plants always stayed above the danger line (lowest: ${j.min}). ${done.c ? '' : '🔓 Fire questions are open below.'}`, 'good');
               ER.sfx.good();
               if (!hasHealthy) { hasHealthy = true; check(); }
-            } else if (iv < 13) {
-              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. Burning this often is a problem: young plants were burnt before they could make seed. Try a different gap.`, 'bad');
+            } else if (iv < (healthyRange(ty) || [13])[0]) {
+              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. Burning this often is a problem: young plants were burnt before they could make seed.${ty === 'hot' ? ' Hot fires also kill more seedlings.' : ''} Try a longer gap.`, 'bad');
             } else {
-              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. With so few fires, old plants died out before new seedlings came up. Try a different gap.`, 'bad');
+              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. With so few fires, old plants died out before new seedlings came up. Try a shorter gap.`, 'bad');
             }
             return false;
           }
@@ -352,7 +355,7 @@
           { icon: '🔥', text: 'Burn too often: plants are burnt before they set seed, and they disappear.' },
           { icon: '🍂', text: 'Burn too rarely: old plants die and fuel builds up, so wildfires get worse.' },
         ],
-        tip: 'Goal: find a gap between burns that keeps the green line above the red danger line for the whole run (counted from year 10).',
+        tip: 'Goal: find a gap between burns that keeps the green line above the red danger line (half the starting plants) for the whole run, from year 10 on.',
       });
       // each question gets an empty `extra` node: core quizSeq prints the text "null" when `extra` is missing
       quiz = ER.quizSeq([
@@ -375,7 +378,7 @@
           el('h4', {}, '🎛️ Fire plan for one patch of Country'),
           el('div', { class: 'controls-grid' }, interval.node, fireType.node),
           el('div', { class: 'row-center' }, runC),
-          live, forest, chart.node, chart.legend(), verdict),
+          verdict, live, forest, chart.node, chart.legend()),
         quizNote, quiz);
 
       tabs = ER.missionTabs([

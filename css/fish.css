@@ -1,5 +1,5 @@
 /* Fish Traps room */
-.fish-canvas-wrap { margin: 8px 0; }
+.fish-canvas-wrap { margin: 8px auto; width: min(100%, max(620px, calc((100vh - 390px) * 1.7143))); }
 .fish-canvas { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 16px; border: 3px solid var(--ink, #0b1a33); background: #8fcf6a; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .fish-canvas:focus-visible { outline: 4px solid #ffd24a; outline-offset: 2px; }
 .fish-bar { gap: 8px; flex-wrap: wrap; margin: 6px 0; }
@@ -11,7 +11,7 @@
 .fish-dot.s2 { width: 19px; height: 12px; background: #d6e8f7; }
 .fish-dot.s3 { width: 27px; height: 17px; background: #ff8a3d; }
 .fish-gauge-box { display: grid; gap: 6px; margin: 10px 0; }
-.fish-gauge { position: relative; height: 22px; border-radius: 12px; border: 2.5px solid var(--ink, #0b1a33); background: linear-gradient(90deg, #ffd0d0 0 62.5%, #d8ffe6 62.5% 100%); overflow: hidden; }
+.fish-gauge { position: relative; height: 22px; border-radius: 12px; border: 2.5px solid var(--ink, #0b1a33); background: linear-gradient(90deg, #ffd0d0 0 58.33%, #d8ffe6 58.33% 100%); overflow: hidden; }
 .fish-gauge-fill { height: 100%; width: 100%; background: #22a05a; transition: width 0.6s ease, background 0.3s; }
 .fish-gauge-fill.bad { background: #e0553a; }
 .fish-gauge-line { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 3px dashed #0b1a33; }
@@ -38,6 +38,6 @@
 .fish-canvas.moving { cursor: grab; outline: 3px dashed #ffd24a; }
 @media (max-width: 640px) {
   .fish-movebtn { display: inline-flex; }
-  .fish-canvas-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 16px; }
+  .fish-canvas-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 16px; }
   .fish-canvas { width: 760px; max-width: none; }
 }

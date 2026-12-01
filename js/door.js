@@ -15,7 +15,7 @@
     ['Smoke helps wattle and other seeds start to grow.', 'Seeds and fire'],
     ['A hard seed coat is cracked open by heat.', 'Seeds and fire'],
     ['Banksia cones open after a fire and drop their seed.', 'Seeds and fire'],
-    ['Plants that need years to grow and set seed after a fire.', 'Seeds and fire'],
+    ['Some plants need years after a fire to grow and set seed again.', 'Seeds and fire'],
     ['Leaving the tops of the yam daisy in the ground to regrow.', 'Harvest rule'],
     ['Resting a patch for a season so it can recover.', 'Harvest rule'],
     ['Not taking eggs while animals are breeding.', 'Harvest rule'],
@@ -51,7 +51,7 @@
     () => { const a = pick([20, 40, 50]), p = pick([20, 30, 40, 60]); return { q: `${a} seeds were sown and ${a * p / 100} germinated. What percent germinated?`, a: p, unit: '%' }; },
     () => { const k = pick([4, 5, 6, 8]), e = pick([3, 4, 5, 6]); return { q: `${k * e} fish are shared equally between ${k} families. How many fish does each family get?`, a: e, unit: 'fish' }; },
     () => { const w = pick([6, 8, 12, 15]), h = pick([4, 5, 10]); return { q: `A burn patch is ${w} m long and ${h} m wide. What is its area?`, a: w * h, unit: 'm²' }; },
-    () => { const st = pick([200, 300, 400]), r = pick([40, 50, 60]), d = pick([20, 30]), s = pick([2, 3, 4]); return { q: `A patch has ${st} tubers. It regrows ${r} each season and you dig ${d} each season. How many tubers are there after ${s} seasons?`, a: st + s * (r - d), unit: 'tubers' }; },
+    () => { const st = pick([200, 300, 400]), r = pick([40, 50, 60]), d = pick([20, 30]), s = pick([2, 3, 4]); return { q: `A patch has ${st} tubers. Each season ${r} tubers regrow and you dig up ${d}. How many tubers are in the patch after ${s} seasons?`, a: st + s * (r - d), unit: 'tubers' }; },
     () => { const t = pick([8, 10, 12]), k = pick([3, 4, 5]); return { q: `A fire crew can burn ${t} patches a day. How many patches can they burn in ${k} days?`, a: t * k, unit: 'patches' }; },
     () => { const t = pick([200, 300, 400, 500]), p = pick([25, 40, 60]); return { q: `${t} fish swim up a creek in the run. ${p}% are too small and are let go. How many fish are let go?`, a: t * p / 100, unit: 'fish' }; },
   ];
@@ -107,6 +107,7 @@
         sfx.bad();
         ER.say(fb, `${right} of ${items.length} correct. The gate has wiped the panel and loaded NEW ${kind === 'sums' ? 'questions' : 'statements'}.`, 'bad');
         render();
+        ER.cooldown(btn, 5);
       }
     });
 
@@ -116,11 +117,15 @@
 
   const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function cipherKey() {
-    const row = (label, fn, cls) => el('tr', { class: cls },
-      el('th', {}, label), ...A.split('').map((_, i) => el('td', {}, fn(i))));
-    return el('div', { class: 'tabula-scroll' }, el('table', { class: 'shift-key' },
-      row('Real letter', (i) => A[i], 'plain'),
-      row('Coded letter', (i) => A[(i + SHIFT) % 26], 'coded')));
+    // two short tables (A-M, N-Z) so the key fits on a phone without side-scrolling
+    const half = (from, to) => {
+      const idx = Array.from({ length: to - from }, (_, k) => from + k);
+      const row = (label, fn, cls) => el('tr', { class: cls }, el('th', {}, label), ...idx.map((i) => el('td', {}, fn(i))));
+      return el('div', { class: 'tabula-scroll' }, el('table', { class: 'shift-key' },
+        row('Real', (i) => A[i], 'plain'),
+        row('Coded', (i) => A[(i + SHIFT) % 26], 'coded')));
+    };
+    return el('div', {}, half(0, 13), half(13, 26));
   }
 
   ER.door = {
@@ -192,19 +197,19 @@
 
     const decodePanel = el('div', { class: 'card locked-panel' },
       el('h4', {}, '🔠 Step 3: decode the password'),
-      el('p', {}, 'Your coded letters are shown in number order. Shift each one back to its real letter using the key below, and type it underneath.'),
+      el('p', {}, 'Your coded letters are shown in number order. Shift each one back to its real letter using the key above, and type it underneath.'),
       symbolRow,
       el('div', { class: 'row-center' }, submitBtn),
       submitFb);
 
     const keyPanel = el('div', { class: 'card locked-panel' },
       el('h4', {}, '🗝️ Shift key: the smoke moved every letter 3 places forward'),
-      el('p', { class: 'muted small' }, 'Find your coded letter in the bottom row. The real letter is directly above it.'),
+      el('p', { class: 'muted small' }, 'Find your coded letter in a "Coded" row. The real letter is directly above it.'),
       cipherKey());
 
     const gate2Host = el('div');
     const gate1 = makeGate({
-      title: '🛡️ Knowledge check: which kind of practice?',
+      title: '🛡️ Step 1: knowledge check. Which kind of practice?',
       intro: 'Choose the type that best fits each statement.',
       buttonText: '🔓 Submit knowledge check',
       kind: 'cats',
@@ -212,7 +217,7 @@
         decodePanel.classList.remove('locked-panel');
         keyPanel.classList.remove('locked-panel');
         gate2Host.append(makeGate({
-          title: '🧮 Numbers check: rangers do sums',
+          title: '🧮 Step 2: numbers check. Rangers do sums',
           intro: 'Work out each answer and type the number.',
           buttonText: '🔓 Submit numbers check',
           kind: 'sums',

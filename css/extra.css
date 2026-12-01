@@ -1,4 +1,4 @@
-/* ============ Storm Station additions ============ */
+/* ============ Shared additions ============ */
 
 /* falling rain instead of rising bubbles */
 #bubbles span {
@@ -106,7 +106,7 @@
 /* phones: two bins per row so the card tray is not pushed far below the first bin */
 @media (max-width: 600px) { .sort-bins { grid-template-columns: repeat(2, 1fr); gap: 8px; } .sort-bins .sort-bin p { display: none; } }
 
-/* hatch checks: statement text gets the full width, category buttons wrap underneath */
+/* gate checks: statement text gets the full width, category buttons wrap underneath */
 .gate-card .scenario { grid-template-columns: 34px minmax(0, 1fr); }
 .gate-card .law-picks { grid-column: 1 / -1; }
 /* phones: let the top bar buttons wrap instead of scrolling sideways */
@@ -132,3 +132,35 @@ body { background: radial-gradient(ellipse at 50% -20%, #7a4a1c 0%, #4a2e14 30%,
 .rn-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.35; }
 .rn-ico { flex: 0 0 1.6em; text-align: center; font-size: 1.2em; }
 .rn-tip { margin: 8px 0 2px; padding: 6px 10px; background: #fdecc0; border-radius: 10px; font-size: 0.95rem; }
+
+/* cipher key: two short tables, fits a phone without side-scrolling */
+.shift-key { margin: 0 auto 8px; }
+@media (max-width: 640px) {
+  .shift-key { font-size: 0.8rem; }
+  .shift-key th { padding: 4px 6px; }
+  .shift-key td { min-width: 15px; padding: 5px 0; }
+}
+
+/* escape popup: confetti falls behind the text; CARING stays on one line on phones */
+.confetti { z-index: 0; }
+.escape-content > :not(.confetti) { position: relative; z-index: 1; }
+@media (max-width: 640px) {
+  .answer-word { gap: 4px; flex-wrap: nowrap; }
+  .answer-word span { width: 44px; height: 52px; font-size: 1.8rem; }
+  .escape-modal { padding: 18px 14px; }
+}
+
+/* keyboard focus is always visible */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid #ffc233; outline-offset: 2px; }
+#room:focus-visible { outline: 3px solid #ffc233; outline-offset: 3px; }
+
+/* phones: keep the whole HUD on one row */
+@media (max-width: 480px) {
+  #topbar { padding: 8px 12px; gap: 6px; }
+  .hud { gap: 5px; flex-wrap: nowrap; }
+  .hud-pill { padding: 3px 8px; font-size: 0.95rem; }
+  .icon-btn { width: 36px; height: 36px; font-size: 1rem; border-width: 2px; }
+}
+
+/* the station fits a 1366x768 screen without scrolling (canvas is 10:7) */
+#room-view .room-wrap { max-width: max(480px, calc((100vh - 150px) * 1.4286 + 10px)); margin-left: auto; margin-right: auto; }

@@ -136,7 +136,7 @@
     fact: 'Aboriginal and Torres Strait Islander Peoples managed Country for tens of thousands of years, using ideas like patchy cool burns, seasonal harvests and living with the natural flow of water. Today some farms and ranger groups work with knowledge holders to bring these ideas back.',
     hints: [
       'Each meter has a reason. Fire safety needs less fuel build-up, water health needs a healthy creek, soil needs roots, cover and rest. Look at the tags on each upgrade, and watch the meters when you try one.',
-      'Some choices help in the short term but hurt a meter badly (check what the bars do). Some upgrades work better together, so try pairs, and aim for the cheaper helpers too: you cannot afford everything.',
+      'Fire safety is the hardest bar to lift: look for the upgrades tagged Fire. Some choices earn money but wreck a bar (watch the numbers after you add them), so skip those. Some pairs give a teamwork bonus. You cannot afford everything, so mix cheaper helpers.',
     ],
     answerKey() {
       const nm = (ids) => ids.map((i) => OPTS.find((o) => o.id === i).name).join('; ');
@@ -163,7 +163,7 @@
       };
 
       /* ---- Mission A ---- */
-      const hostA = el('div');
+      const hostA = el('div', { class: 'farm-a' });
       hostA.append(
         ER.notes({ title: 'Ranger notes: two ways of looking after land', points: [
           { icon: '🚜', text: 'Western farming brought one big crop (monoculture), hard-hoofed non-native stock and dams on creeks.' },
@@ -217,6 +217,9 @@
           el('span', { class: 'farm-cost' }, o.cost + ' pts'));
         optEls[o.id] = b; grid.append(b);
       });
+      const evalBtn2 = el('button', { type: 'button', class: 'btn btn-aqua farm-eval2', onclick: () => runEval(false) }, '📋 Evaluate');
+      const chips = el('div', { class: 'farm-chips' });
+      const strip = el('div', { class: 'farm-strip' }, chips, msg);
       const undoBtn = el('button', { type: 'button', class: 'btn btn-light', onclick: () => undo() }, '↩ Undo');
       const resetBtn = el('button', { type: 'button', class: 'btn btn-light', onclick: () => reset() }, '🔄 Reset farm');
       const evalBtn = el('button', { type: 'button', class: 'btn btn-aqua btn-big', onclick: () => runEval(false) }, '📋 Evaluate my farm');
@@ -244,6 +247,8 @@
           meterEls[k].fill.classList.toggle('ok', m[k] >= need);
           meterEls[k].num.textContent = v;
         });
+        chips.replaceChildren(el('b', { class: 'farm-strip-budget' }, '💰 ' + (BUDGET - spent) + ' left'),
+          ...['soil', 'water', 'wild', 'fire', 'income'].map((k) => el('span', { 'aria-hidden': 'true', class: 'farm-chip' + (m[k] >= (k === 'income' ? BREAK_EVEN : TARGET[k]) ? ' ok' : '') }, { soil: '🌱', water: '💧', wild: '🦘', fire: '🔥', income: '💰' }[k] + ' ' + Math.round(m[k]))), evalBtn2);
         budgetEl.replaceChildren(el('span', {}, 'Budget left: '), el('b', {}, String(BUDGET - spent)), el('span', {}, ' of ' + BUDGET));
         budgetEl.classList.toggle('low', BUDGET - spent < 10);
         OPTS.forEach((o) => {
@@ -255,18 +260,24 @@
         undoBtn.disabled = busy || !history.length;
         resetBtn.disabled = busy || !sel.length;
         evalBtn.disabled = busy;
+        evalBtn2.disabled = busy;
       }
       function toggle(id) {
         if (busy) return;
         const o = OPTS.find((x) => x.id === id);
-        const before = activeSyn(sel).length;
+        const before = activeSyn(sel).length, m0 = meters(sel);
+        const delta = () => {
+          const m1 = meters(sel);
+          const d = ['soil', 'water', 'wild', 'fire', 'income'].map((k) => [k, Math.round(m1[k]) - Math.round(m0[k])]).filter((x) => x[1]);
+          return d.length ? ' ' + d.map((x) => NAMES[x[0]] + ' ' + (x[1] > 0 ? '+' : '') + x[1]).join(', ') + '.' : '';
+        };
         if (sel.includes(id)) {
-          history.push(sel.slice()); sel = sel.filter((x) => x !== id); ER.sfx.tap(); ER.say(msg, 'Removed: ' + o.name, '');
+          history.push(sel.slice()); sel = sel.filter((x) => x !== id); ER.sfx.tap(); ER.say(msg, 'Removed: ' + o.name + '.' + delta(), '');
         } else {
           if (costOf(sel) + o.cost > BUDGET) { ER.sfx.bad(); ER.say(msg, 'Not enough budget left for that one. Remove something first.', 'bad'); return; }
           history.push(sel.slice()); sel = sel.concat(id); ER.sfx.tap();
-          if (activeSyn(sel).length > before) { ER.sfx.good(); ER.say(msg, '✨ These upgrades work well together!', 'good'); }
-          else ER.say(msg, 'Added: ' + o.name, '');
+          if (activeSyn(sel).length > before) { ER.sfx.good(); ER.say(msg, '✨ Teamwork bonus!' + delta(), 'good'); }
+          else ER.say(msg, 'Added: ' + o.name + '.' + delta(), '');
         }
         report.replaceChildren();
         refresh();
@@ -289,6 +300,7 @@
         const list = el('ul', { class: 'farm-checks' });
         report.append(el('h4', {}, '📋 Farm report'), list);
         ER.say(msg, 'Inspector is walking the farm...', '');
+        try { report.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ }
         const order = KEYS.concat('income'); let i = 0;
         const finish = () => {
           busy = false;
@@ -317,7 +329,7 @@
             if (!ok) li.append(el('small', {}, HINT[k]));
             list.append(li);
             if (ok) ER.sfx.good(); else ER.sfx.bad();
-            if (fast) step(); else later(step, 650);
+            if (fast) step(); else later(step, 450);
           } else finish();
         };
         step();
@@ -330,15 +342,16 @@
           { icon: '🤝', text: 'Real knowledge belongs to specific Nations. Teachers can invite local Aboriginal knowledge holders or the local AECG.' },
           { icon: '🧪', text: 'Model: simplified numbers made up for this game.' },
         ] }),
-        sceneBox,
-        el('div', { class: 'farm-top' }, meterBox, el('div', { class: 'farm-side' }, budgetEl, el('div', { class: 'row-center farm-btns' }, undoBtn, resetBtn), evalBtn, msg)),
+        el('div', { class: 'farm-top' }, sceneBox,
+          el('div', { class: 'farm-right' }, meterBox, el('div', { class: 'farm-side' }, budgetEl, el('div', { class: 'row-center farm-btns' }, undoBtn, resetBtn), evalBtn))),
         report,
+        strip,
         el('h4', { class: 'farm-menu-title' }, '🛒 Upgrade menu (tap to buy, tap again to remove)'),
         grid);
       refresh();
 
       /* ---- Mission C ---- */
-      const hostC = el('div');
+      const hostC = el('div', { class: 'farm-c' });
       const sels = [];
       const sentCard = el('div', { class: 'card farm-sent' }, el('h4', {}, '✍️ Build 3 recommendations'));
       SENT.forEach((s, si) => {
@@ -347,7 +360,7 @@
           const sl = el('select', { 'aria-label': 'Sentence ' + (si + 1) + ' ' + tag }, el('option', { value: '' }, 'choose...'), order.map((o) => el('option', { value: o.ok ? 'ok' : 'no' }, o.t)));
           sels.push(sl); return sl;
         };
-        sentCard.append(el('p', { class: 'farm-sentence' }, el('b', {}, (si + 1) + '. '), 'Farmers could ', mk(s.a, s.ai, 'part 1'), ' because Indigenous land managers ', mk(s.b, s.bi, 'part 2'), ' so ', mk(s.c, s.ci, 'part 3'), '.'));
+        sentCard.append(el('p', { class: 'farm-sentence' }, el('b', {}, (si + 1) + '. '), 'Farmers could ', mk(s.a, s.ai, 'part 1'), ' because Indigenous land managers ', mk(s.b, s.bi, 'part 2'), ' so ', mk(s.c, s.ci, 'part 3'), el('span', { class: 'farm-dot' }, '.')));
       });
       const cfb = el('p', { class: 'feedback', 'aria-live': 'polite' });
       const cbtn = el('button', { class: 'btn btn-aqua btn-big', type: 'button' }, '✔ Check my recommendations');

@@ -36,11 +36,28 @@
     const root = document.getElementById('modal-root');
     const box = el('div', { class: 'modal ' + className, role: 'dialog', 'aria-modal': 'true' });
     const overlay = el('div', { class: 'overlay' }, box);
-    const onKey = (e) => { if (e.key === 'Escape' && dismissable) close(); };
+    const opener = document.activeElement;
+    let closed = false;
+    // Esc closes only the top-most popup; Tab stays inside it
+    const onKey = (e) => {
+      if (closed || root.lastElementChild !== overlay) return;
+      if (e.key === 'Escape' && dismissable) { e.preventDefault(); close(); return; }
+      if (e.key === 'Tab') {
+        const f = [...box.querySelectorAll('button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])')].filter((n) => !n.disabled && n.offsetParent !== null);
+        if (!f.length) return;
+        const first = f[0], lastEl = f[f.length - 1];
+        if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); lastEl.focus(); }
+        else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); first.focus(); }
+      }
+    };
     const close = () => {
+      if (closed) return;
+      closed = true;
       document.removeEventListener('keydown', onKey);
       overlay.classList.add('closing');
       setTimeout(() => overlay.remove(), 180);
+      if (opener && opener !== document.body && document.contains(opener) && !opener.disabled) { try { opener.focus(); } catch (e) { /* ignore */ } }
     };
     if (title) box.append(el('h2', { class: 'modal-title' }, title));
     if (content) box.append(content.nodeType ? content : el('div', { html: content }));
@@ -83,7 +100,7 @@
     ...DECOR,
   ];
 
-  const player = { x: 160, y: 150, dir: 'down', moving: false, anim: 0, target: null, pendingOpen: null, stepT: 0 };
+  const player = { x: 160, y: 150, dir: 'down', moving: false, anim: 0, target: null, queue: [], pendingOpen: null, stepT: 0 };
 
   function blocked(x, y) {
     const l = x - 5, r = x + 5, t = y - 6, b = y;
@@ -92,6 +109,56 @@
       if (r > s.x && l < s.x + s.w && b > s.y && t < s.y + s.h) return true;
     }
     return false;
+  }
+
+  // Click-to-walk: a small grid search so the player walks AROUND the field guide and stations instead of getting stuck on them.
+  const CELL = 4;
+  // blocked with a little margin, so waypoints never sit exactly on an edge
+  const blockedM = (x, y) => blocked(x, y) || blocked(x + 2, y + 2) || blocked(x - 2, y - 2) || blocked(x + 2, y - 2) || blocked(x - 2, y + 2);
+  function findPath(sx, sy, gx, gy) {
+    const cols = Math.ceil(W / CELL), rows = Math.ceil(H / CELL);
+    const key = (c, r) => r * cols + c;
+    const sc = Math.round(sx / CELL), sr = Math.round(sy / CELL);
+    const free = (c, r) => c >= 0 && r >= 0 && c < cols && r < rows && !blockedM(c * CELL, r * CELL);
+    const prev = new Map([[key(sc, sr), -1]]);
+    const q = [[sc, sr]];
+    let best = [sc, sr], bd = Infinity;
+    for (let i = 0; i < q.length; i++) {
+      const [c, r] = q[i];
+      const d = Math.hypot(c * CELL - gx, r * CELL - gy);
+      if (d < bd) { bd = d; best = [c, r]; }
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const nc = c + dc, nr = r + dr, k = key(nc, nr);
+        if (prev.has(k) || !free(nc, nr)) continue;
+        if (dc && dr && (!free(c + dc, r) || !free(c, r + dr))) continue;
+        prev.set(k, key(c, r));
+        q.push([nc, nr]);
+      }
+    }
+    const pts = [];
+    for (let k = key(best[0], best[1]); k !== -1; k = prev.get(k)) pts.push([(k % cols) * CELL, Math.floor(k / cols) * CELL]);
+    pts.reverse();
+    if (bd < CELL) pts.push([gx, gy]); // the exact spot is reachable
+    // straighten: drop waypoints that can be skipped in a clear line
+    const clear = (a, b) => {
+      const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 2);
+      for (let i = 1; i <= n; i++) if (blockedM(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false;
+      return true;
+    };
+    const out = [];
+    let cur = [sx, sy], i = 0;
+    while (i < pts.length) {
+      let j = pts.length - 1;
+      while (j > i && !clear(cur, pts[j])) j--;
+      cur = pts[j]; out.push(cur); i = j + 1;
+    }
+    return out;
+  }
+  function walkTo(x, y, pend) {
+    const path = findPath(player.x, player.y, x, y);
+    player.queue = path.slice(1);
+    player.target = path.length ? path[0] : null;
+    player.pendingOpen = pend || null;
   }
 
   function rectDist(px, py, s, w = 32, h = 32) {
@@ -195,21 +262,19 @@
       circle(cx - 3, cy - 4, 2, 'rgba(255,255,255,0.25)');
     });
 
-    // shelter hatch
-    px(DOOR.x, DOOR.y, DOOR.w, DOOR.h, '#ffc233');
-    for (let i = 0; i < 12; i += 2) { px(DOOR.x + i * 4, DOOR.y, 4, 3, '#0b1020'); px(DOOR.x + i * 4 + 4, DOOR.y + DOOR.h - 3, 4, 3, '#0b1020'); }
-    px(DOOR.x + 4, DOOR.y + 4, DOOR.w - 8, DOOR.h - 7, '#4b3826');
+    // ranger gate: timber frame and slats, a lock that glows green once every code is found
+    px(DOOR.x, DOOR.y, DOOR.w, DOOR.h, '#2b1d12');
+    px(DOOR.x + 2, DOOR.y + 2, DOOR.w - 4, DOOR.h - 4, '#7a5a34');
+    for (let i = 0; i < 6; i++) { px(DOOR.x + 3 + i * 7, DOOR.y + 3, 6, DOOR.h - 5, i % 2 ? '#8a6a3e' : '#6b4a2a'); px(DOOR.x + 3 + i * 7, DOOR.y + 3, 1, DOOR.h - 5, '#4b3220'); }
+    px(DOOR.x + 2, DOOR.y + 8, DOOR.w - 4, 3, '#3b2a1b');
+    px(DOOR.x + 2, DOOR.y + 20, DOOR.w - 4, 3, '#3b2a1b');
     const all = state.solved.length === ER.puzzles.length;
     const pulse = all ? 0.5 + 0.5 * Math.sin(t * 5) : 0;
-    circle(160, 18, 11, all ? `rgb(${60 + pulse * 60},${200 + pulse * 55},${220 + pulse * 35})` : '#9a8060');
-    circle(160, 18, 8, '#7a6040');
-    ctx.save();
-    ctx.translate(160, 18);
-    ctx.rotate(all ? t * 1.5 : 0);
-    ctx.strokeStyle = '#cfe3ff'; ctx.lineWidth = 2;
-    for (let i = 0; i < 3; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(7, 0); ctx.stroke(); }
-    ctx.restore();
-    circle(160, 18, 2.5, all ? '#7fd45a' : '#e2672c');
+    if (all) circle(160, 17, 9 + pulse * 2, `rgba(127,212,90,${0.25 + pulse * 0.25})`);
+    px(156, 11, 8, 3, all ? '#7fd45a' : '#9aa7a0');
+    px(155, 14, 10, 8, all ? '#2f7d32' : '#c9a15a');
+    px(155, 14, 10, 1, all ? '#7fd45a' : '#e8c880');
+    px(159, 17, 2, 3, '#0b0b0b');
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 5px Fredoka, sans-serif';
     ctx.textAlign = 'center';
@@ -436,6 +501,7 @@
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) {
       held.add(k);
       player.target = null;
+      player.queue = [];
       player.pendingOpen = null;
       e.preventDefault();
     } else if (k === 'e' || ((k === ' ' || k === 'enter') && (e.target === document.body || e.target === canvas))) {
@@ -456,25 +522,21 @@
       const s = STATIONS[id];
       if (x >= s.x - 2 && x <= s.x + 34 && y >= s.y - 14 && y <= s.y + 34) {
         if (nearest() === id) { openScene(id); return; }
-        player.target = s.front.slice();
-        player.pendingOpen = id;
+        walkTo(s.front[0], s.front[1], id);
         return;
       }
     }
     if (x >= CONSOLE.x - 2 && x <= CONSOLE.x + CONSOLE.w + 2 && y >= CONSOLE.y - 14 && y <= CONSOLE.y + CONSOLE.h + 2) {
       if (nearest() === 'console') { openScene('console'); return; }
-      player.target = CONSOLE.front.slice();
-      player.pendingOpen = 'console';
+      walkTo(CONSOLE.front[0], CONSOLE.front[1], 'console');
       return;
     }
     if (x >= DOOR.x && x <= DOOR.x + DOOR.w && y <= DOOR.y + DOOR.h + 6) {
       if (nearest() === 'door') { openScene('door'); return; }
-      player.target = DOOR.front.slice();
-      player.pendingOpen = 'door';
+      walkTo(DOOR.front[0], DOOR.front[1], 'door');
       return;
     }
-    player.target = [x, y];
-    player.pendingOpen = null;
+    walkTo(x, y, null);
   });
 
   // ---------- Update loop ----------
@@ -489,7 +551,10 @@
     if (!vx && !vy && player.target) {
       const dx = player.target[0] - player.x, dy = player.target[1] - player.y;
       const d = Math.hypot(dx, dy);
-      if (d < 1.5) { arrived = true; }
+      if (d < 1.5) {
+        if (player.queue && player.queue.length) { player.target = player.queue.shift(); return; }
+        arrived = true;
+      }
       else { vx = dx / d; vy = dy / d; }
       if (d < speed * dt) { vx *= d / (speed * dt); vy *= d / (speed * dt); }
     } else if (vx && vy) { vx *= 0.7071; vy *= 0.7071; }
@@ -501,7 +566,7 @@
       if (my && !blocked(player.x, player.y + my)) { player.y += my; moved = true; }
       if (Math.abs(vx) > Math.abs(vy)) player.dir = vx > 0 ? 'right' : 'left';
       else player.dir = vy > 0 ? 'down' : 'up';
-      if (!moved && player.target) arrived = true;
+      if (!moved && player.target) { player.queue = []; arrived = true; }
     }
     player.moving = moved;
     if (moved) {
@@ -512,6 +577,7 @@
     if (arrived) {
       const pend = player.pendingOpen;
       player.target = null;
+      player.queue = [];
       player.pendingOpen = null;
       if (pend && nearest() === pend) openScene(pend);
     }
@@ -603,6 +669,7 @@
     sfx.open();
     held.clear();
     player.target = null;
+    player.queue = [];
     player.pendingOpen = null;
     state.current = id;
     roomView.hidden = true;
@@ -648,7 +715,7 @@
       if (canReveal()) { revealBtn.textContent = '🔑 Reveal answers (+10 min)'; revealBtn.disabled = false; }
       else { revealBtn.textContent = `🔒 Answers unlock in ${fmtTime(REVEAL_AFTER - (state.timeIn[id] || 0) + 0.99)}`; revealBtn.disabled = true; }
     };
-    revealTick = () => { if (!revealBtn.disabled && !state.revealed[id]) return; refreshReveal(); };
+    revealTick = () => { if (state.solved.includes(id) && !state.revealed[id]) revealBtn.hidden = true; if (!revealBtn.disabled && !state.revealed[id]) return; refreshReveal(); };
     function showAnswers() {
       answerBox.hidden = false;
       answerBox.innerHTML = '';
@@ -680,7 +747,18 @@
     const showReveal = id !== 'door' && !state.solved.includes(id) && def.answerKey;
 
     const head = el('header', { class: 'scene-head' },
-      el('button', { class: 'btn btn-back', onclick: closeScene }, '⬅ Back to station'),
+      el('button', { class: 'btn btn-back', onclick: () => {
+        // leaving rebuilds the room next time, so warn before throwing away unfinished work
+        if (state.solved.includes(id) || modalOpen()) { closeScene(); return; }
+        ER.modal({
+          title: '⬅ Leave this room?',
+          content: el('p', {}, 'If you leave, this room starts again from the beginning next time. Codes you have already earned are kept.'),
+          buttons: [
+            { label: 'Stay and keep playing', class: 'btn-aqua btn-big' },
+            { label: 'Leave the room', class: 'btn-light', onClick: closeScene },
+          ],
+        });
+      } }, '⬅ Back to station'),
       el('div', { class: 'scene-title' },
         el('span', { class: 'scene-icon' }, def.icon),
         el('div', {}, el('h2', {}, def.title), el('p', {}, def.tagline))),
@@ -867,6 +945,7 @@
     solveAll() { ER.puzzles.forEach((p) => { if (!state.solved.includes(p.id)) state.solved.push(p.id); }); renderNotes(); },
     open: openScene,
     player,
+    walkTo,
     step(seconds) { for (let t = 0; t < seconds; t += 0.02) update(0.02); },
     redraw(t) { draw(t || 1); },
   };
