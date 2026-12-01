@@ -1,0 +1,57 @@
+/* Season Calendar room. All classes prefixed season-/sj-/sc- */
+.season-room { max-width: 980px; margin: 0 auto; font-size: 1.1rem; }
+.season-room p { line-height: 1.5; }
+.season-model { background: #fff7d6; border: 2px dashed var(--sun-dark); border-radius: 12px; padding: 8px 12px; font-size: 0.95rem; margin: 6px 0 12px; }
+.season-big { font-size: 1.8rem; line-height: 1; }
+.season-mission { display: grid; gap: 14px; }
+
+/* journal */
+.season-j-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.season-j { border-radius: 16px; padding: 10px 14px; border: 3px solid rgba(0, 0, 0, 0.12); color: var(--ink); }
+.season-j p { margin: 4px 0; }
+.season-j p > span:first-child { font-weight: 700; opacity: 0.7; }
+.season-j-h { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-family: var(--display); }
+.sj-storm { background: #d4e6ff; }
+.sj-green { background: #d3f5d9; }
+.sj-cool { background: #ece2ff; }
+.sj-hot { background: #ffe5b8; }
+.season-loop { margin: 12px 0 0; font-weight: 600; }
+
+/* grid puzzle */
+.season-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 12px 0; }
+.season-cell { position: relative; border-radius: 16px; padding: 10px; border: 3px solid rgba(0, 0, 0, 0.14); display: grid; gap: 8px; color: var(--ink); align-content: start; }
+.season-cell-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-family: var(--display); font-size: 1.1rem; }
+.season-cell-h small { font-family: var(--font); font-weight: 600; background: rgba(255, 255, 255, 0.7); border-radius: 8px; padding: 1px 8px; }
+.season-cell label { display: grid; gap: 2px; font-weight: 700; font-size: 0.9rem; }
+.season-cell select { width: 100%; font-size: 1rem; padding: 8px 6px; border-radius: 10px; border: 2px solid #8fb3d9; background: #fff; color: var(--ink); font-family: var(--font); min-height: 44px; }
+.season-cell select:focus-visible, .season-blank:focus-visible { outline: 3px solid var(--sun-dark); outline-offset: 1px; }
+.season-arrow { position: absolute; right: -14px; top: 50%; font-size: 1.3rem; z-index: 2; color: var(--ink-soft); pointer-events: none; }
+.sc-rain { background: #d4e6ff; }
+.sc-flood { background: #c9f0e8; }
+.sc-cold { background: #e6e0ff; }
+.sc-hot { background: #ffe5b8; }
+.season-grid.solved .season-cell { border-color: var(--kelp-dark); }
+
+.season-clues { margin: 0; padding-left: 0; list-style: none; counter-reset: sc; display: grid; gap: 8px; }
+.season-clues li { counter-increment: sc; background: #fff; border: 2px solid var(--line); border-radius: 12px; }
+.season-clues label { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; cursor: pointer; line-height: 1.4; }
+.season-clues label::before { content: counter(sc) '.'; font-weight: 700; min-width: 1.4em; }
+.season-clues input { width: 24px; height: 24px; flex: 0 0 24px; order: 3; margin-left: auto; cursor: pointer; accent-color: var(--kelp-dark); }
+.season-clues li.used { background: #eef3ee; opacity: 0.75; }
+.season-clues li.used .sc-text { text-decoration: line-through; }
+
+/* cloze */
+.season-cloze { font-size: 1.2rem; line-height: 2.4; }
+.season-blank { font-size: 1.05rem; font-family: var(--font); max-width: 100%; padding: 6px 8px; border-radius: 10px; border: 2px solid #8fb3d9; background: #fffbe8; color: var(--ink); margin: 0 2px; min-height: 40px; }
+.season-blank.ok { background: #d8ffe6; border-color: var(--kelp-dark); }
+.season-find { background: #f1fbf3; }
+
+@media (max-width: 860px) {
+  .season-grid { grid-template-columns: repeat(2, 1fr); }
+  .season-arrow { display: none; }
+}
+@media (max-width: 560px) {
+  .season-j-grid, .season-grid { grid-template-columns: 1fr; }
+  .season-cloze { line-height: 2.6; font-size: 1.1rem; }
+  .season-blank { width: 100%; display: block; margin: 4px 0; }
+}

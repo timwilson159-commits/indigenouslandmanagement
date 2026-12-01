@@ -1,0 +1,58 @@
+/* Farm Makeover room */
+.farm-wrap { display: grid; gap: 14px; }
+.farm-scene { padding: 8px; background: #fff; overflow: hidden; }
+.farm-svg { width: 100%; max-width: 100%; height: auto; display: block; border-radius: 12px; }
+.farm-svg rect, .farm-svg path, .farm-svg g { transition: fill 0.8s, opacity 0.8s, stroke 0.8s, stroke-width 0.8s; }
+.farm-item { opacity: 0; transform-box: fill-box; transform-origin: center bottom; transform: scale(0.3); transition: opacity 0.6s, transform 0.5s cubic-bezier(.3,1.6,.5,1); pointer-events: none; }
+.farm-item.on { opacity: 1; transform: scale(1); }
+.farm-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.farm-meters { display: grid; gap: 10px; }
+.farm-meter { display: grid; grid-template-columns: 9.5em 1fr 2.2em; align-items: center; gap: 8px; font-weight: 600; }
+.farm-mlabel { font-size: 0.95rem; }
+.farm-bar { position: relative; height: 20px; border-radius: 10px; background: #dfe9f5; border: 2px solid var(--ink); overflow: visible; }
+.farm-fill { height: 100%; width: 0; border-radius: 8px; background: var(--sun); transition: width 0.7s ease, background 0.4s; }
+.farm-fill.ok { background: var(--kelp); }
+.farm-mark { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--coral-dark); border-radius: 2px; }
+.farm-meter b { text-align: right; font-variant-numeric: tabular-nums; }
+.farm-legend { margin: 2px 0 0; }
+.farm-side { display: grid; gap: 10px; justify-items: center; }
+.farm-budget { font-size: 1.3rem; font-weight: 700; background: #fff8dc; border: 3px solid var(--sun-dark); border-radius: 14px; padding: 6px 16px; }
+.farm-budget.low { background: #ffe4dc; border-color: var(--coral-dark); }
+.farm-btns { gap: 8px; flex-wrap: wrap; }
+.farm-report { background: #fff; border: 3px solid var(--ink); border-radius: 16px; padding: 4px 16px; }
+.farm-report:empty { display: none; }
+.farm-checks { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 4px; }
+.farm-checks li { font-weight: 600; animation: farm-pop 0.4s ease; }
+.farm-checks li.good { color: var(--kelp-dark); }
+.farm-checks li.bad { color: var(--coral-dark); }
+.farm-checks small { display: block; font-weight: 400; color: var(--muted); margin-left: 1.6em; }
+.farm-stars { font-size: 2.2rem; text-align: center; letter-spacing: 6px; }
+.farm-verdict { text-align: center; font-weight: 700; margin: 4px 0; }
+.farm-verdict.good { color: var(--kelp-dark); }
+.farm-verdict.bad { color: var(--coral-dark); }
+@keyframes farm-pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.farm-menu-title { margin: 4px 0 0; }
+.farm-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.farm-opt {
+  display: grid; grid-template-columns: 2.2em 1fr auto; gap: 8px; align-items: center; text-align: left;
+  font-family: inherit; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 14px;
+  padding: 10px 12px; cursor: pointer; box-shadow: 0 4px 0 rgba(16, 32, 74, 0.2); transition: transform 0.12s, background 0.2s;
+}
+.farm-opt:hover { transform: translateY(-2px); }
+.farm-opt:focus-visible { outline: 4px solid var(--aqua); outline-offset: 2px; }
+.farm-opt.on { background: #e3fbe9; border-color: var(--kelp-dark); box-shadow: 0 4px 0 var(--kelp-dark); }
+.farm-opt.poor { opacity: 0.55; }
+.farm-oicon { font-size: 1.8rem; text-align: center; }
+.farm-otext { display: grid; gap: 2px; min-width: 0; }
+.farm-otext b { font-size: 0.98rem; line-height: 1.2; }
+.farm-otext small { color: var(--ink-soft); line-height: 1.25; }
+.farm-otext em { font-style: normal; font-size: 0.8rem; color: var(--aqua-dark); font-weight: 600; }
+.farm-cost { background: var(--sun); border: 2px solid var(--ink); border-radius: 12px; padding: 2px 8px; font-weight: 700; white-space: nowrap; }
+.farm-sentence { line-height: 2.4; margin: 6px 0 12px; }
+.farm-sentence select { font-family: inherit; font-size: 0.95rem; max-width: 100%; padding: 4px 6px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; }
+.farm-quiz { margin-top: 12px; }
+@media (max-width: 720px) {
+  .farm-top { grid-template-columns: minmax(0, 1fr); }
+  .farm-meter { grid-template-columns: 7.5em 1fr 2em; }
+  .farm-opts { grid-template-columns: minmax(0, 1fr); }
+}

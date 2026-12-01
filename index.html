@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caring for Country: Land Management Escape Room</title>
+<meta name="description" content="A Year 9 escape room about Aboriginal and Torres Strait Islander land management: cool burning, seeds and fire, sustainable harvesting, fish traps, seasons and sustainable farming.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/extra.css">
+<link rel="stylesheet" href="css/burn.css">
+<link rel="stylesheet" href="css/seed.css">
+<link rel="stylesheet" href="css/harvest.css">
+<link rel="stylesheet" href="css/fish.css">
+<link rel="stylesheet" href="css/season.css">
+<link rel="stylesheet" href="css/farm.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
+</head>
+<body>
+<div id="bubbles" aria-hidden="true"></div>
+
+<header id="topbar">
+  <div class="brand"><span class="brand-icon">🔥</span><div><h1>Caring for Country</h1><p>Land Management Escape Room</p></div></div>
+  <div class="hud">
+    <div class="hud-pill" title="Codes found"><span>🔠</span> <b id="hud-codes">0 / 6</b></div>
+    <div class="hud-pill" id="hud-timer" title="Escape time (a hint adds 3 minutes, revealed answers add 10)"><span>⏱️</span> <b id="hud-time">00:00</b></div>
+    <button class="icon-btn" id="btn-handbook" title="Country handbook" aria-label="Country handbook">📖</button>
+    <button class="icon-btn" id="btn-science" title="About this room" aria-label="About this room">🌏</button>
+    <button class="icon-btn" id="btn-sound" title="Sound on/off" aria-label="Sound on or off">🔊</button>
+    <button class="icon-btn" id="btn-help" title="How to play" aria-label="How to play">❓</button>
+  </div>
+</header>
+
+<main id="app">
+  <section id="room-view">
+    <div class="room-wrap">
+      <canvas id="room" width="960" height="672" aria-label="Top-down view of the ranger station. Move with arrow keys or WASD, or click where you want to walk."></canvas>
+      <div id="prompt" class="prompt" hidden></div>
+    </div>
+    <p class="controls-tip">Move: <kbd>WASD</kbd>/<kbd>Arrows</kbd> or click the floor &nbsp;·&nbsp; Open a station: <kbd>E</kbd> / <kbd>Space</kbd> or click it</p>
+  </section>
+
+  <aside id="notes">
+    <div class="notes-head">
+      <h2>🔠 Code Log</h2>
+      <p>Each room gives one coded letter. They are logged here automatically.</p>
+    </div>
+    <ol id="notes-list"></ol>
+    <div class="notes-foot">
+      <p>🚪 The ranger gate needs <b>all 6 codes</b>, and you must show you understand how to care for Country:</p>
+      <div class="keyword">FIRE · SEEDS · HARVEST · WATER</div>
+    </div>
+  </aside>
+
+  <section id="puzzle-view" hidden></section>
+</main>
+
+<div id="modal-root"></div>
+
+<script src="js/core.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/models.js"></script>
+<script src="js/reference.js"></script>
+<script src="js/learn.js"></script>
+<script src="js/puzzles/burn.js"></script>
+<script src="js/puzzles/seed.js"></script>
+<script src="js/puzzles/harvest.js"></script>
+<script src="js/puzzles/fish.js"></script>
+<script src="js/puzzles/season.js"></script>
+<script src="js/puzzles/farm.js"></script>
+<script src="js/door.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

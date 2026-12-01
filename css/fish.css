@@ -1,0 +1,43 @@
+/* Fish Traps room */
+.fish-canvas-wrap { margin: 8px 0; }
+.fish-canvas { display: block; width: 100%; max-width: 100%; height: auto; border-radius: 16px; border: 3px solid var(--ink, #0b1a33); background: #8fcf6a; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.fish-canvas:focus-visible { outline: 4px solid #ffd24a; outline-offset: 2px; }
+.fish-bar { gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.fish-pill { display: inline-block; padding: 6px 14px; border-radius: 999px; border: 2.5px solid var(--ink, #0b1a33); background: #fff; font-weight: 700; }
+.fish-pill.low { background: #ffe1d8; border-color: #d94a2b; color: #a8321a; }
+.fish-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-size: 0.9rem; font-weight: 600; margin: 4px 0; }
+.fish-dot { display: inline-block; vertical-align: middle; border: 1.5px solid #0b2a4a; border-radius: 50%; }
+.fish-dot.s1 { width: 12px; height: 8px; background: #ffe27a; }
+.fish-dot.s2 { width: 19px; height: 12px; background: #d6e8f7; }
+.fish-dot.s3 { width: 27px; height: 17px; background: #ff8a3d; }
+.fish-gauge-box { display: grid; gap: 6px; margin: 10px 0; }
+.fish-gauge { position: relative; height: 22px; border-radius: 12px; border: 2.5px solid var(--ink, #0b1a33); background: linear-gradient(90deg, #ffd0d0 0 62.5%, #d8ffe6 62.5% 100%); overflow: hidden; }
+.fish-gauge-fill { height: 100%; width: 100%; background: #22a05a; transition: width 0.6s ease, background 0.3s; }
+.fish-gauge-fill.bad { background: #e0553a; }
+.fish-gauge-line { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 3px dashed #0b1a33; }
+.fish-gauge-lbl { font-size: 0.92rem; font-weight: 600; }
+.fish-table-wrap { overflow-x: auto; max-width: 100%; }
+.fish-table { border-collapse: collapse; width: 100%; font-size: 0.92rem; text-align: center; background: #fff; }
+.fish-table th, .fish-table td { border: 2px solid #b8c7de; padding: 6px 8px; }
+.fish-table th { background: #e6f1ff; font-weight: 700; line-height: 1.15; }
+.fish-table td.ok { background: #e3fbec; font-weight: 700; }
+.fish-table td.no { background: #ffe9e2; font-weight: 700; }
+.fish-example { max-width: 560px; margin: 0 auto; font-size: 1rem; }
+@media (max-width: 640px) {
+  .fish-table { font-size: 0.8rem; }
+  .fish-table th, .fish-table td { padding: 4px 4px; }
+  .fish-pill { font-size: 0.9rem; padding: 5px 10px; }
+}
+
+/* keep wide content inside narrow screens */
+.mpanel:has(.fish-card), .mpanel:has(.fish-example) { min-width: 0; }
+.fish-card { min-width: 0; }
+
+.fish-how { margin: 6px 0 8px; padding: 8px 12px; list-style: none; display: grid; gap: 4px; font-size: 0.92rem; background: #fff; border: 2.5px solid #b8c7de; border-radius: 12px; }
+.fish-movebtn { display: none; }
+.fish-canvas.moving { cursor: grab; outline: 3px dashed #ffd24a; }
+@media (max-width: 640px) {
+  .fish-movebtn { display: inline-flex; }
+  .fish-canvas-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 16px; }
+  .fish-canvas { width: 760px; max-width: none; }
+}

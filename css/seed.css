@@ -1,0 +1,45 @@
+/* Room 2: Burn & Grow (earthy palette). All classes prefixed seed- */
+.seed-pane { display: grid; gap: 14px; min-width: 0; }
+.seed-model { background: #fff4d6; border: 2.5px solid #d9a441; border-radius: 12px; padding: 7px 12px; font-weight: 600; font-size: 0.9rem; color: #5b4630; }
+.seed-match .mt-list .mt-slot { grid-template-columns: 150px minmax(0, 1fr); }
+.seed-cardico { font-size: 1.15em; }
+.seed-pick { display: grid; gap: 6px; margin-bottom: 8px; }
+.seed-spbtn, .seed-trbtn { min-height: 40px; }
+.seed-spbtn:disabled, .seed-trbtn:disabled { opacity: 0.75; cursor: default; }
+.seed-desc { margin: 2px 0 6px; }
+.seed-fixed { background: #e9f6dc; border: 2px solid #7bb662; border-radius: 10px; padding: 5px 10px; font-weight: 600; font-size: 0.9rem; margin-bottom: 10px; }
+.seed-stage { margin-top: 12px; display: grid; justify-items: center; gap: 8px; background: linear-gradient(#f3e7d0, #e6d3ae); border: 3px solid #8a6a3f; border-radius: 16px; padding: 12px; }
+.seed-week { font-weight: 700; color: #4a3720; text-align: center; }
+.seed-count { font-family: var(--display); font-size: 1.3rem; color: #2e7d32; min-height: 1.6em; }
+.seed-tray { display: grid; grid-template-columns: repeat(5, minmax(0, 52px)); gap: 6px; background: #6b4a2b; padding: 8px; border-radius: 12px; border: 3px solid #4a3220; }
+.seed-cell { aspect-ratio: 1; display: grid; place-items: center; background: #8a6238; border-radius: 10px; font-size: 1.6rem; position: relative; line-height: 1; }
+.seed-cell .seed-pip { position: absolute; width: 10px; height: 14px; border-radius: 50%; background: #3d2814; }
+.seed-cell.sprout .seed-pip { display: none; }
+.seed-cell.pop { animation: seedpop 0.5s ease-out; }
+@keyframes seedpop { 0% { transform: scale(0.2) translateY(8px); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.seed-status { margin: 0 0 8px; font-weight: 600; }
+.seed-status.ok { color: var(--kelp-dark); }
+.seed-table-wrap { overflow-x: auto; margin-bottom: 10px; }
+.seed-table { border-collapse: collapse; width: 100%; max-width: 560px; margin: 0 auto; background: #fffaf0; }
+.seed-table caption { font-weight: 700; padding: 4px; color: #5b4630; }
+.seed-table th, .seed-table td { border: 2px solid #b79a6d; padding: 6px 8px; text-align: center; }
+.seed-table thead th { background: #ead7b0; font-size: 0.9rem; }
+.seed-rowh { text-align: left !important; background: #f3e7d0; white-space: nowrap; }
+.seed-rowh small { color: var(--muted); font-weight: 500; }
+.seed-has { font-family: var(--display); font-size: 1.25rem; color: #2e5d1f; }
+.seed-empty { color: #b9a98b; }
+.seed-chart svg { width: 100%; height: auto; display: block; background: #fffaf0; border: 2px solid #b79a6d; border-radius: 12px; }
+.seed-chart .chart-legend { margin-top: 6px; }
+.seed-forest { min-height: 3.2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 1.6rem; background: linear-gradient(#e8f6ff, #f3e7d0 70%); border: 3px solid #8a6a3f; border-radius: 14px; padding: 6px 10px; margin-bottom: 10px; }
+.seed-fire { animation: seedflick 0.4s infinite alternate; margin-right: 6px; }
+@keyframes seedflick { from { transform: scale(0.9); } to { transform: scale(1.2); } }
+.seed-bare { font-size: 1rem; font-weight: 600; color: #5b4630; }
+.seed-quiznote { text-align: center; margin: 0; }
+@media (max-width: 560px) {
+  .seed-match .mt-list .mt-slot { grid-template-columns: 1fr; }
+  .seed-tray { grid-template-columns: repeat(5, minmax(0, 44px)); }
+  .seed-cell { font-size: 1.3rem; }
+  .seed-table th, .seed-table td { padding: 4px 3px; font-size: 0.85rem; }
+  .seed-rowh { white-space: normal; }
+  .seed-has { font-size: 1.05rem; }
+}
