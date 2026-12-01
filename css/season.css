@@ -58,3 +58,6 @@
   .season-sent { line-height: 1.5; }
   .season-blank { width: 100%; display: block; margin: 4px 0; }
 }
+
+.season-given { display: block; margin-top: 2px; font-weight: 600; color: var(--kelp-dark); }
+.season-cell select.given { background: #e3fbe9; border-color: var(--kelp-dark); font-weight: 700; }

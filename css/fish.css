@@ -41,3 +41,16 @@
   .fish-canvas-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 16px; }
   .fish-canvas { width: 760px; max-width: none; }
 }
+
+/* river picker */
+.fish-rtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.fish-rtab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 2.5px solid var(--ink, #0b1a33); background: #fff; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.fish-rtab.on { background: #d6ecff; box-shadow: 0 3px 0 var(--ink, #0b1a33); }
+.fish-rtab.ok { background: #e3fbec; }
+.fish-rtab.on.ok { background: #c9f5da; }
+.fish-rtab:disabled { opacity: 0.55; cursor: not-allowed; }
+.fish-rtab-ico { font-size: 1.1rem; }
+.fish-rinfo { background: #fff; border: 2.5px solid #b8c7de; border-radius: 12px; padding: 8px 12px; margin: 4px 0; }
+.fish-rinfo h4 { margin: 0 0 4px; }
+.fish-rinfo p { margin: 2px 0; font-size: 0.95rem; }
+@media (max-width: 640px) { .fish-rtab { padding: 7px 10px; font-size: 0.9rem; } .fish-rtabs { gap: 6px; } }

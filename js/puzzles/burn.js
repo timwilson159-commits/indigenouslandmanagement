@@ -1,8 +1,11 @@
 /* Station: Cool Burn. Cultural (cool) burning, mosaic burning and how it differs from hot late-season wildfire.
-   Model: simplified numbers. The fire model below is pure (no DOM) so it can be unit-tested in node. */
+   Model: simplified numbers. The fire model below is pure (no DOM) so it can be unit-tested in node.
+   Two environments share one engine: each is a plain definition (map, lightning spots, wind, sticks, pass rules). */
 (function () {
   /* ---------------------------------------------------------------- MODEL */
-  const MAP = [
+  /* Map key: . grass   T tree   H habitat (hollow) tree   F fire-sensitive tree   ~ water   R rock
+              C camp    N town house */
+  const MAP1 = [
     '..T......~~...HT....',
     '.T....T..~~.......T.',
     '......R..~.....H....',
@@ -16,16 +19,43 @@
     '.T.......H.T.......T',
     '..T....R........T...',
   ];
+  const MAP2 = [
+    'TTT~~TTTTTT..NNN.TTT',
+    'TTT~~TTTTTTT..N..TTT',
+    'TTTTTTTTTTTTT....TTT',
+    'RRRRRRRRRRRRR....RRR',
+    '....................',
+    '.T...FFF.......T....',
+    '.....FFF............',
+    '...........R...~~...',
+    '..R........R...~~..T',
+    '.......T............',
+    '.T.....R.......T....',
+    '..........R.........',
+  ];
   const W = 20, H = 12;
-  const STICKS = 10;
   const P = {
     COOL_P: 0.5, COOL_DUR: 4, WILD_DUR: 3,
-    G3: { e: 0.97, v: 0.85, w: 0.65 },   // wildfire spread into heavy fuel (east = downwind)
+    G3: { e: 0.97, v: 0.85, w: 0.65 },   // wildfire spread into heavy fuel (e = downwind, v = across the wind, w = into the wind)
     G1: { e: 0.5, v: 0.4, w: 0.25 },     // ... and into low, cool-burnt fuel
     T_HI: 0.7, T_LO: 0.04,               // chance a tree catches from a hot / a low fire
   };
-  const STARTS = [[0, 5], [1, 6]];
-  const MINP = 3, NEED_PATCH = 3, PCT_MIN = 25, PCT_MAX = 60;
+  const ENVS = [
+    {
+      id: 'wood', name: 'Grassy woodland', short: 'Grassy woodland', map: MAP1,
+      blurb: 'A river, a camp and old habitat trees. The wildfire is pushed east by the wind.',
+      starts: [[0, 5], [1, 6]], wind: [1, 0], windText: 'blows east →', sticks: 10,
+      strikeText: 'on the far side, on the left', protect: 'the camp',
+      rules: { camp: true, hollowFrac: 0.6, stand: false, pctMin: 25, pctMax: 60, patches: 3, minP: 3 },
+    },
+    {
+      id: 'hill', name: 'Hillside forest', short: 'Hillside forest', map: MAP2,
+      blurb: 'A town sits behind a rock ridge, with one narrow gap. Fire-sensitive palms grow in the open. The wildfire is pushed north.',
+      starts: [[3, 11], [9, 10], [16, 11]], wind: [0, -1], windText: 'blows north ↑', sticks: 8,
+      strikeText: 'at the bottom of the hill', protect: 'the town',
+      rules: { camp: true, hollowFrac: 0, stand: true, pctMin: 30, pctMax: 55, patches: 2, minP: 3 },
+    },
+  ];
 
   function hash(a, b, c) {
     let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
@@ -34,39 +64,43 @@
   }
   /* The fire is "random" but fixed: every edge between two cells has its own fixed dice roll.
      So the same lit cells always give the same result, whatever order they are lit in. */
-  function newWorld() {
+  function newWorld(env) {
+    env = env || ENVS[0];
     const type = [], fuel = [], animal = [];
     const emo = ['🐨', '🦉', '🦎', '🦇', '🦜', '🐨', '🦎', '🦉'];
     let hn = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const ch = MAP[y][x], i = y * W + x;
-      const t = ch === '.' ? 'g' : ch === 'T' ? 't' : ch === 'H' ? 'h' : ch === '~' ? 'w' : ch === 'R' ? 'r' : 'c';
+      const ch = env.map[y][x], i = y * W + x;
+      const t = ch === '.' ? 'g' : ch === 'T' ? 't' : ch === 'H' ? 'h' : ch === 'F' ? 's' : ch === '~' ? 'w' : ch === 'R' ? 'r' : 'c';
       type[i] = t; fuel[i] = t === 'g' ? 3 : 0; animal[i] = t === 'h' ? emo[hn++ % emo.length] : '';
     }
     return {
-      type, fuel, animal, burn: new Array(W * H).fill(-1), inten: new Array(W * H).fill(0),
+      env, type, fuel, animal, burn: new Array(W * H).fill(-1), inten: new Array(W * H).fill(0),
       charred: new Array(W * H).fill(0), dead: new Array(W * H).fill(0), mode: 'cool', campBurnt: false, tick: 0,
     };
   }
-  const DIRS = [[1, 0, 'e'], [-1, 0, 'w'], [0, 1, 'v'], [0, -1, 'v']];
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const isTree = (t) => t === 't' || t === 'h' || t === 's';
   function grassTotal(w) { let n = 0; w.type.forEach((t) => { if (t === 'g') n++; }); return n; }
   function ignite(w, i, inten) { w.burn[i] = 0; w.inten[i] = inten; }
   function canLight(w, i) { return w.type[i] === 'g' && w.fuel[i] > 0 && w.burn[i] < 0; }
   function burning(w) { for (let i = 0; i < w.burn.length; i++) if (w.burn[i] >= 0) return true; return false; }
   function step(w) {
     const wild = w.mode === 'wild', dur = wild ? P.WILD_DUR : P.COOL_DUR, maxd = wild ? 2 : 3;
+    const wind = w.env.wind;
     const add = [];
     for (let i = 0; i < w.burn.length; i++) {
       const a = w.burn[i]; if (a < 0) continue;
       const x = i % W, y = (i / W) | 0;
-      for (const [dx, dy, dn] of DIRS) {
+      for (const [dx, dy] of DIRS) {
         const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const dot = dx * wind[0] + dy * wind[1], dn = dot > 0 ? 'e' : dot < 0 ? 'w' : 'v';
         const j = ny * W + nx; if (w.burn[j] >= 0 || add.indexOf(j) >= 0) continue;
         const tj = w.type[j]; let p = 0;
         if (tj === 'g') {
           if (w.fuel[j] <= 0) continue;
           if (!wild) p = P.COOL_P; else p = (w.fuel[j] >= 3 ? P.G3 : P.G1)[dn];
-        } else if ((tj === 't' || tj === 'h') && wild && !w.dead[j]) p = w.inten[i] >= 3 ? P.T_HI : P.T_LO;
+        } else if (isTree(tj) && wild && !w.dead[j]) p = w.inten[i] >= 3 ? P.T_HI : P.T_LO;
         else continue;
         if (hash(i, j, wild ? 7 : 3) >= p) continue;
         const delay = 1 + Math.floor(hash(i, j, wild ? 11 : 5) * maxd);
@@ -99,13 +133,13 @@
     for (let i = 0; i < w.fuel.length; i++) if (w.type[i] === 'g' && w.charred[i] === 1) w.fuel[i] = 1;
     w.mode = 'wild'; w.tick = 0;
   }
-  function startWild(w) { for (const [x, y] of STARTS) { const i = y * W + x; if (w.type[i] === 'g' && w.fuel[i] > 0) ignite(w, i, w.fuel[i]); } }
+  function startWild(w) { for (const [x, y] of w.env.starts) { const i = y * W + x; if (w.type[i] === 'g' && w.fuel[i] > 0) ignite(w, i, w.fuel[i]); } }
   function stats(w) {
     const tot = grassTotal(w); let burnt = 0;
     for (let i = 0; i < w.type.length; i++) if (w.type[i] === 'g' && (w.charred[i] === 1 || (w.mode === 'cool' && w.burn[i] >= 0))) burnt++;
     return { tot, burnt, pct: Math.round(burnt / tot * 100) };
   }
-  function refuge(w) {   // separate patches (4-connected, 3+ cells) of grass that the cool burn left unburnt
+  function refuge(w) {   // separate patches (4-connected, minP+ cells) of grass that the cool burn left unburnt
     const seen = new Set(); let n = 0;
     for (let i = 0; i < w.type.length; i++) {
       if (w.type[i] !== 'g' || w.charred[i] || seen.has(i)) continue;
@@ -118,30 +152,35 @@
           if (w.type[j] === 'g' && !w.charred[j] && !seen.has(j)) { seen.add(j); st.push(j); }
         }
       }
-      if (size >= MINP) n++;
+      if (size >= w.env.rules.minP) n++;
     }
     return n;
   }
   function judge(coolStats, patches, w) {
-    let hol = 0, hs = 0;
-    w.type.forEach((t, i) => { if (t === 'h') { hol++; if (!w.dead[i]) hs++; } });
-    const needH = Math.ceil(hol * 0.6);
-    const r = { pct: coolStats.pct, patches, camp: !w.campBurnt, hollow: hs, hollowTotal: hol, needH };
-    r.pctOK = r.pct >= PCT_MIN && r.pct <= PCT_MAX;
-    r.patchOK = patches >= NEED_PATCH;
+    const R = w.env.rules;
+    let hol = 0, hs = 0, st = 0, ss = 0;
+    w.type.forEach((t, i) => {
+      if (t === 'h') { hol++; if (!w.dead[i]) hs++; }
+      if (t === 's') { st++; if (!w.dead[i]) ss++; }
+    });
+    const needH = Math.ceil(hol * R.hollowFrac);
+    const r = { pct: coolStats.pct, patches, camp: !w.campBurnt, hollow: hs, hollowTotal: hol, needH, stand: ss, standTotal: st };
+    r.pctOK = r.pct >= R.pctMin && r.pct <= R.pctMax;
+    r.patchOK = patches >= R.patches;
     r.hollowOK = hs >= needH;
-    r.pass = r.camp && r.hollowOK && r.pctOK && r.patchOK;
+    r.standOK = ss >= st;                 // fire-sensitive trees: every single one must survive
+    r.pass = r.camp && r.hollowOK && r.standOK && r.pctOK && r.patchOK;
     return r;
   }
-  function simulate(lit) {
-    const w = newWorld();
+  function simulate(lit, envIdx) {
+    const w = newWorld(ENVS[envIdx || 0]);
     lit.forEach((i) => { if (canLight(w, i)) ignite(w, i, 3); });
     let g = 0; while (burning(w) && g++ < 400) step(w);
     const st = stats(w), patches = refuge(w);
     seasonEnd(w); startWild(w); g = 0; while (burning(w) && g++ < 400) step(w);
     return judge(st, patches, w);
   }
-  if (typeof module !== 'undefined') module.exports = { simulate, newWorld, W, H, P, MAP, STARTS, STICKS, canLight, step, burning, ignite, seasonEnd, startWild, stats, refuge, judge };
+  if (typeof module !== 'undefined') module.exports = { simulate, newWorld, W, H, P, ENVS, canLight, step, burning, ignite, seasonEnd, startWild, stats, refuge, judge };
   if (typeof ER === 'undefined') return;
 
   /* ------------------------------------------------------------------ UI */
@@ -149,8 +188,9 @@
   const CS = 40, CW = W * CS, CH = H * CS;
   const EMOJI_FONT = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
 
-  function mountFireGame(onPass) {
-    let w = newWorld();
+  function mountFireGame(envIdx, onPass) {
+    const env = ENVS[envIdx], R = env.rules, STICKS = env.sticks, STARTS = env.starts;
+    let w = newWorld(env);
     let state = 'cool';      // cool | between | strike | wild | result
     let sticks = STICKS, lit = [];
     let coolStats = null, coolPatches = 0, result = null, passed = false;
@@ -200,15 +240,19 @@
         } else if (t === 'c') {
           c.fillStyle = '#d9c08b'; c.fillRect(x, y, CS, CS);
           c.fillStyle = 'rgba(150,100,50,0.25)'; c.fillRect(x + 4, y + CS - 8, CS - 8, 4);
-          emoji(c, MAP[(i / W) | 0][i % W] === 'C' ? '🏕️' : '🏠', x + CS / 2, y + CS / 2 + 1, 30, w.campBurnt ? 0.5 : 1);
+          emoji(c, env.map[(i / W) | 0][i % W] === 'C' ? '🏕️' : '🏠', x + CS / 2, y + CS / 2 + 1, 30, w.campBurnt ? 0.5 : 1);
           if (w.campBurnt) { c.fillStyle = 'rgba(30,20,15,0.55)'; c.fillRect(x, y, CS, CS); c.strokeStyle = '#ff6b4a'; c.lineWidth = 4; c.beginPath(); c.moveTo(x + 8, y + 8); c.lineTo(x + 32, y + 32); c.moveTo(x + 32, y + 8); c.lineTo(x + 8, y + 32); c.stroke(); }
-        } else { // tree or hollow tree
+        } else { // tree, hollow tree or fire-sensitive tree
           const dead = w.dead[i];
-          c.fillStyle = dead ? '#3b2f28' : '#86a85f'; c.fillRect(x, y, CS, CS);
+          c.fillStyle = dead ? '#3b2f28' : t === 's' ? '#4f9a74' : '#86a85f'; c.fillRect(x, y, CS, CS);
           if (dead) {
             c.strokeStyle = '#120d0a'; c.lineWidth = 4; c.lineCap = 'round';
             c.beginPath(); c.moveTo(x + 20, y + 36); c.lineTo(x + 20, y + 10); c.moveTo(x + 20, y + 24); c.lineTo(x + 10, y + 14); c.moveTo(x + 20, y + 19); c.lineTo(x + 30, y + 10); c.stroke();
-          } else emoji(c, '🌳', x + CS / 2, y + CS / 2, 32);
+          } else emoji(c, t === 's' ? '🌴' : '🌳', x + CS / 2, y + CS / 2, 32);
+          if (t === 's') {
+            c.save(); c.strokeStyle = dead ? '#ff6b4a' : '#e9fff3'; c.lineWidth = 2; c.setLineDash([5, 4]); c.strokeRect(x + 2, y + 2, CS - 4, CS - 4); c.restore();
+            if (dead) { c.strokeStyle = '#ff6b4a'; c.lineWidth = 3; c.beginPath(); c.moveTo(x + 8, y + 8); c.lineTo(x + 32, y + 32); c.moveTo(x + 32, y + 8); c.lineTo(x + 8, y + 32); c.stroke(); }
+          }
           if (t === 'h') {
             c.save(); c.globalAlpha = dead ? 0.45 : 1;
             c.fillStyle = dead ? '#7a2e1c' : '#fff6d6'; c.beginPath(); c.arc(x + 29, y + 29, 10, 0, 7); c.fill();
@@ -245,8 +289,10 @@
     function spawnSmoke(i, wild) {
       if (particles.length > 260) return;
       const x = (i % W) * CS + CS / 2 + (Math.random() - 0.5) * CS * 0.6, y = ((i / W) | 0) * CS + CS * 0.4;
-      particles.push({ x, y, vx: (wild ? 22 : 6) + Math.random() * 10, vy: -(wild ? 34 : 20) - Math.random() * 18, age: 0, max: 1.4 + Math.random() * 1.4, r: wild ? 7 + Math.random() * 8 : 4 + Math.random() * 5, k: wild ? 0 : 1, spark: false });
-      if (wild && Math.random() < 0.5) particles.push({ x, y, vx: 30 + Math.random() * 40, vy: -40 - Math.random() * 50, age: 0, max: 0.6 + Math.random() * 0.5, r: 1.8, k: 2, spark: true });
+      const wx = env.wind[0], wy = env.wind[1];
+      const sp = wild ? 30 : 10;   // smoke drifts the way the wind blows
+      particles.push({ x, y, vx: wx * (sp + Math.random() * 10), vy: wy * (sp + Math.random() * 10) - (wild ? 34 : 20) - Math.random() * 18, age: 0, max: 1.4 + Math.random() * 1.4, r: wild ? 7 + Math.random() * 8 : 4 + Math.random() * 5, k: wild ? 0 : 1, spark: false });
+      if (wild && Math.random() < 0.5) particles.push({ x, y, vx: wx * (30 + Math.random() * 40), vy: wy * (30 + Math.random() * 40) - 40 - Math.random() * 50, age: 0, max: 0.6 + Math.random() * 0.5, r: 1.8, k: 2, spark: true });
     }
     function burstAt(i) {
       const x = (i % W) * CS + CS / 2, y = ((i / W) | 0) * CS + CS / 2;
@@ -268,7 +314,7 @@
     function doTick() {
       const out = step(w); dirty = true;
       if (state === 'wild') {
-        for (const i of out) if ((w.type[i] === 'h' || w.type[i] === 't') && Math.random() < 0.2) ER.sfx.tap();
+        for (const i of out) if (isTree(w.type[i]) && Math.random() < 0.2) ER.sfx.tap();
         if (!burning(w)) finishWild();
       } else { updateHud(); }
     }
@@ -294,7 +340,7 @@
       for (let k = particles.length - 1; k >= 0; k--) {
         const p = particles[k]; p.age += dt;
         if (p.age >= p.max) { particles.splice(k, 1); continue; }
-        p.x += p.vx * dt; p.y += p.vy * dt; if (!p.spark) { p.r += dt * 4; p.vx += dt * 6; }
+        p.x += p.vx * dt; p.y += p.vy * dt; if (!p.spark) p.r += dt * 4;
         const f = 1 - p.age / p.max;
         if (p.spark) { c.fillStyle = 'rgba(255,' + (150 + 80 * f | 0) + ',40,' + f + ')'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
         else { c.fillStyle = p.k ? 'rgba(235,235,230,' + 0.38 * f + ')' : 'rgba(55,50,48,' + 0.55 * f + ')'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
@@ -350,9 +396,9 @@
       msg.textContent = ''; msg.className = 'burn-msg';
       setPhase('⏳ Months pass... burnt ground grows back low and green. The dry season gets hotter.', 'between');
       later(() => {
-        state = 'strike'; flash = 1; setPhase('⚡ Late dry season: lightning strikes on the far side!', 'wild');
+        state = 'strike'; flash = 1; setPhase('⚡ Late dry season: lightning strikes ' + env.strikeText + '!', 'wild');
         ER.sfx.hurt(); updateHud();
-        later(() => { startWild(w); state = 'wild'; tickAcc = 0; setPhase('🔥 WILDFIRE! Hot, fast and wind-driven. Watch what the fuel does.', 'wild'); updateHud(); }, 1500);
+        later(() => { startWild(w); state = 'wild'; tickAcc = 0; setPhase('🔥 WILDFIRE! Hot, fast and wind-driven (the wind ' + env.windText + '). Watch what the fuel does.', 'wild'); updateHud(); }, 1500);
       }, 1800);
     }
     function finishWild() {
@@ -362,31 +408,33 @@
     }
     function showResult(r) {
       const line = (ok, text) => el('li', { class: ok ? 'good' : 'bad' }, (ok ? '✅ ' : '❌ ') + text);
-      const pctWord = r.pct < PCT_MIN ? 'too little burnt, most fuel was left heavy' : r.pct > PCT_MAX ? 'too much burnt, that is not a patchy mosaic' : 'a good amount';
+      const pctWord = r.pct < R.pctMin ? 'too little burnt, most fuel was left heavy' : r.pct > R.pctMax ? 'too much burnt, that is not a patchy mosaic' : 'a good amount';
+      const place = env.id === 'hill' ? '🏠 The town' : '🏕️ The camp';
+      const lines = [line(r.camp, r.camp ? `${place} is safe.` : `${place === '🏠 The town' ? '🏠 The wildfire reached the town.' : '🏕️ The wildfire reached the camp.'}`)];
+      if (R.hollowFrac) lines.push(line(r.hollowOK, `🌳 Habitat trees saved: ${r.hollow} of ${r.hollowTotal} (you need ${r.needH}).`));
+      if (R.stand) lines.push(line(r.standOK, `🌴 Fire-sensitive trees saved: ${r.stand} of ${r.standTotal} (you need all ${r.standTotal}).`));
+      lines.push(line(r.pctOK, `🌾 Your cool burn covered ${r.pct}% of the grass: ${pctWord}.`));
+      lines.push(line(r.patchOK, r.patchOK ? '🌿 Enough unburnt refuge patches were left for animals.' : '🌿 Too few unburnt refuge patches were left for animals.'));
       const box = el('div', { class: 'burn-result ' + (r.pass ? 'win' : 'lose') },
-        el('h4', {}, r.pass ? '🎉 Country cared for!' : '🔥 Not this time. Try a new pattern.'),
-        el('ul', {},
-          line(r.camp, r.camp ? '🏕️ The camp is safe.' : '🏕️ The wildfire reached the camp.'),
-          line(r.hollowOK, `🌳 Habitat trees saved: ${r.hollow} of ${r.hollowTotal} (you need ${r.needH}).`),
-          line(r.pctOK, `🌾 Your cool burn covered ${r.pct}% of the grass: ${pctWord}.`),
-          line(r.patchOK, r.patchOK ? '🌿 Enough unburnt refuge patches were left for animals.' : '🌿 Too few unburnt refuge patches were left for animals.')));
+        el('h4', {}, r.pass ? '🎉 Country cared for!' : '🔥 Not this time. Try a new pattern.'), el('ul', {}, ...lines));
       if (!r.pass) {
-        const tip = r.pct < PCT_MIN ? 'Light more of your sticks, and spread them out over the map.'
-          : r.pct > PCT_MAX ? 'Too much ground burnt. Light fires further apart so they stay small.'
-          : (!r.camp || !r.hollowOK) ? 'Think about where the wildfire has to pass to reach the camp and the habitat trees. Burnt ground slows it down.'
+        const tip = r.pct < R.pctMin ? 'Light more of your sticks, and spread them out over the map.'
+          : r.pct > R.pctMax ? 'Too much ground burnt. Light fires further apart so they stay small.'
+          : (R.stand && !r.standOK) ? 'Fire-sensitive trees must not burn at all. A fire next to them is very likely to catch them. What could you burn first, around them, to take away the fuel?'
+          : (!r.camp || !r.hollowOK) ? `Think about where the wildfire has to pass to reach ${env.protect}${R.hollowFrac ? ' and the habitat trees' : ''}. Burnt ground slows it down.`
           : 'Leave some separate islands of unburnt grass. Do not light one long line or one big blob.';
         box.append(el('p', { class: 'muted small' }, 'Press "Start again" and try a new pattern. ' + tip));
       }
       else box.append(el('p', { class: 'muted small' }, 'Small, patchy cool burns cut the fuel in the right places, so the late wildfire was weaker and stopped.'));
       msg.className = 'burn-msg'; msg.replaceChildren(box);
       try { box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
-      setPhase(r.pass ? '✅ Mission complete: you built a mosaic.' : '↺ Press "Start again" to try another pattern.', r.pass ? 'good' : 'cool');
+      setPhase(r.pass ? '✅ Environment complete: you built a mosaic.' : '↺ Press "Start again" to try another pattern.', r.pass ? 'good' : 'cool');
       if (r.pass) { ER.sfx.good(); if (!passed) { passed = true; try { onPass(); } catch (e) { console.error(e); } } } else ER.sfx.bad();
     }
     function reset() {
       if (state === 'between' || state === 'strike') return;
       timeouts.splice(0).forEach(clearTimeout);
-      w = newWorld(); state = 'cool'; sticks = STICKS; lit = []; coolStats = null; result = null; particles.length = 0; tickAcc = 0; dirty = true;
+      w = newWorld(env); state = 'cool'; sticks = STICKS; lit = []; coolStats = null; result = null; particles.length = 0; tickAcc = 0; dirty = true;
       msg.textContent = ''; msg.className = 'burn-msg';
       setPhase('🌿 Cool early dry season: ground is damp and the air is cool. Light your fire sticks.', 'cool');
       updateHud();
@@ -415,15 +463,25 @@
     const legendItem = (sw, txt) => el('span', { class: 'burn-leg' }, el('i', { class: 'burn-sw', style: sw }), txt);
     const legend = el('div', { class: 'burn-legend' },
       legendItem({ background: '#cfae55' }, 'heavy dry grass'), legendItem({ background: '#a9c46b' }, 'low fresh grass'),
-      legendItem({ background: '#4b3d34' }, 'burnt'), el('span', { class: 'burn-leg' }, '🌳 tree'), el('span', { class: 'burn-leg' }, '🐨 habitat tree'),
-      legendItem({ background: '#4a8fc2' }, 'river'), el('span', { class: 'burn-leg' }, '🏕️ camp'), el('span', { class: 'burn-leg' }, '⚡ lightning will strike here'));
-    const goal = el('div', { class: 'burn-goal' },
-      el('b', {}, '🎯 To win: '), `camp safe · ${Math.ceil(8 * 0.6)} of 8 habitat trees saved · ${PCT_MIN}% to ${PCT_MAX}% of grass cool-burnt · at least ${NEED_PATCH} unburnt patches left for animals`);
+      legendItem({ background: '#4b3d34' }, 'burnt'), el('span', { class: 'burn-leg' }, '🌳 tree'),
+      R.hollowFrac ? el('span', { class: 'burn-leg' }, '🐨 habitat tree') : '',
+      R.stand ? el('span', { class: 'burn-leg' }, '🌴 fire-sensitive tree') : '',
+      legendItem({ background: '#4a8fc2' }, env.id === 'hill' ? 'spring' : 'river'),
+      env.id === 'hill' ? legendItem({ background: '#b3a58a' }, 'rock') : '',
+      el('span', { class: 'burn-leg' }, env.id === 'hill' ? '🏠 town' : '🏕️ camp'), el('span', { class: 'burn-leg' }, '⚡ lightning will strike here'));
+    const hollowN = w.type.filter((t) => t === 'h').length, standN = w.type.filter((t) => t === 's').length;
+    const goalBits = [env.id === 'hill' ? 'town safe' : 'camp safe'];
+    if (R.hollowFrac) goalBits.push(`${Math.ceil(hollowN * R.hollowFrac)} of ${hollowN} habitat trees saved`);
+    if (R.stand) goalBits.push(`all ${standN} fire-sensitive trees 🌴 unburnt`);
+    goalBits.push(`${R.pctMin}% to ${R.pctMax}% of grass cool-burnt`, `at least ${R.patches} unburnt patches left for animals`);
+    const goal = el('div', { class: 'burn-goal' }, el('b', {}, '🎯 To win: '), goalBits.join(' · '));
 
     const node = el('div', { class: 'burn-game' },
+      el('p', { class: 'burn-blurb' }, el('b', {}, env.name + '. '), env.blurb),
       el('div', { class: 'burn-bar' },
         el('div', { class: 'burn-stat' }, el('span', { class: 'muted small' }, 'Fire sticks'), stickBar),
-        el('div', { class: 'burn-stat' }, el('span', { class: 'muted small' }, 'Grass burnt'), pctOut)),
+        el('div', { class: 'burn-stat' }, el('span', { class: 'muted small' }, 'Grass burnt'), pctOut),
+        el('div', { class: 'burn-stat' }, el('span', { class: 'muted small' }, 'Wildfire wind'), el('b', { class: 'burn-wind' }, '💨 ' + env.windText))),
       goal,
       phase,
       el('div', { class: 'burn-canvas-wrap' }, canvas),
@@ -433,11 +491,12 @@
     reset();
     raf = requestAnimationFrame(frame);
 
-    if (ER.DEBUG) ER._burn = {
-      W, H, simulate, get world() { return w; }, get state() { return state; }, get result() { return result; },
+    const dbg = {
+      W, H, simulate: (l) => simulate(l, envIdx), get world() { return w; }, get state() { return state; }, get result() { return result; },
       light: lightAt, endSeason, reset, setSpeed(s) { speed = s; }, get sticks() { return sticks; }, get lit() { return lit; },
-      stats: () => stats(w),
+      stats: () => stats(w), env,
     };
+    if (ER.DEBUG) { if (envIdx === 0) ER._burn = dbg; else ER._burn2 = dbg; }
     return {
       node,
       destroy() { destroyed = true; cancelAnimationFrame(raf); timeouts.forEach(clearTimeout); },
@@ -453,7 +512,7 @@
       opts: ['It cuts the fuel, so later fires are smaller and cooler', 'It leaves heavy fuel in place so that fires cannot spread', 'It makes every tree in the forest impossible to burn', 'It stops lightning from ever striking the ground again'],
       a: 'It cuts the fuel, so later fires are smaller and cooler' },
   ];
-  // burnt cells of the fixed 5 x 4 picture in mission C (row by row)
+  // burnt cells of the fixed 5 x 4 picture in mission 2 (row by row)
   const PIC = ['##...', '#...#', '...##', '.#...'];
 
   ER.register({
@@ -465,77 +524,73 @@
     code: { letter: 'F', number: 1 },
     fact: 'Aboriginal rangers in northern Australia lead savanna burning: cool fires lit in the early dry season leave a mosaic of burnt and unburnt ground, so late-season wildfires are smaller and the program also cuts greenhouse gas emissions.',
     hints: [
-      'Fire runs fast through thick dry grass but slows down in ground that was burnt earlier and has only regrown low. Look at the river: where could the wildfire get across it to reach the camp?',
-      'Light small fires as spaced-out dots, not one big blob or one solid line. Try a few between the lightning and the river, and a few near the river and the habitat trees (🐨). Leave islands of grass unburnt. You do not need all 10 sticks.',
+      'Environment 1: fire runs fast through thick dry grass but slows down in ground that was burnt earlier and has only regrown low. Look at the river: where could the wildfire get across it to reach the camp? Think about spaced-out small fires, with gaps of unburnt grass between them.',
+      'Environment 2 is a different puzzle. The wind and the lightning are in new places, and the fire-sensitive trees 🌴 must not burn at all. A fire right beside heavy dry grass catches them easily, so think about what to burn first, around them. You will also need to protect the town.',
     ],
     answerKey() {
       return ER.keyList([
-        'Mission A: Cool burn = lit in the cool early dry season, low flames, patchy mosaic, ground damp, led by people who read Country. Wildfire = burns hot in the late dry season, spreads fast and wide, burns the canopy and kills hollow trees, fed by years of built-up fuel.',
-        'Mission B: the wildfire starts on the left (the lightning marks) and is pushed east to the camp. A design that wins: two spaced-out columns of small fires, one just right of the lightning (about column 4) and one at the river (about column 9), 6 or 7 fires in all, each 2 to 3 squares apart. Many other patterns work. You need the camp safe, 5 of 8 habitat trees saved, 25-60% of the grass burnt and at least 3 separate unburnt patches. One big blob or one long solid line fails.',
-        'Mission C: 7 cells are burnt out of 20, which is 35%. 40% of 20 cells is 8 cells.',
+        'Environment 1 (Grassy woodland): the lightning is on the left and the wind pushes the wildfire east to the camp. You need the camp safe, 5 of 8 habitat trees saved, 25-60% of the grass burnt and at least 3 separate unburnt patches. One big blob or one long solid line fails. An example that wins (column, row, counted from the top left, 6 fires): (11,10) (16,9) (10,7) (12,5) (9,9) (16,12). Many other spaced-out patterns also work.',
+        'Environment 2 (Hillside forest): the lightning is at the bottom and the wind pushes the wildfire north, up through the narrow gap in the rock ridge to the town. You need the town safe, ALL 6 fire-sensitive palms unburnt, 30-55% of the grass burnt and at least 2 unburnt patches. Idea: burn the grass all around the palms, and plug the gap near the town. An example that wins (8 fires): in the gap (14,2) (16,3); around the palms (6,5) (4,5) (5,7) (9,6); and in the field (8,8) (14,6). The Environment 1 pattern does not win here.',
+        'Mission 2: 7 cells are burnt out of 20, which is 35%. 40% of 20 cells is 8 cells.',
         'Quiz: cool burns stay low and slow because the ground is damp; they cut fuel so later fires are smaller and cooler.',
       ]);
     },
     build(body, api) {
-      const done = { a: false, b: false, c: false };
+      const done = { game: false, nums: false };
+      const passedEnv = [false, false];
       let tabs = null, solved = false;
       const check = () => {
-        if (!solved && done.a && done.b && done.c) { solved = true; api.solve(); }
+        if (!solved && done.game && done.nums) { solved = true; api.solve(); }
         try { if (tabs) tabs.refresh(); } catch (e) { console.error(e); }
       };
 
-      /* A: fire types */
-      const nodeA = el('div', {},
-        ER.notes({
-          icon: '📒', title: 'Ranger notes: two kinds of fire',
-          points: [
-            { icon: '🌿', text: 'Aboriginal and Torres Strait Islander Peoples have used fire to care for Country for thousands of years.' },
-            { icon: '🔥', text: 'A cool (cultural) burn is small, slow and low. It is lit early in the dry season, when the ground is damp. It burns grass and leaf litter, not the tree canopy.' },
-            { icon: '🧩', text: 'Burns are lit in patches, so the ground is a mosaic of burnt and unburnt.' },
-            { icon: '🍂', text: 'A cool burn clears away dry grass (fuel). With less fuel, a later fire has less to burn.' },
-            { icon: '🌡️', text: 'A late dry season wildfire is hot, fast and huge. It is fed by built-up fuel, burns the canopy and kills trees and animals.' },
-            { icon: '👁️', text: 'Knowledge holders read Country to choose the right fire, at the right time, in the right place.' },
-          ],
-          tip: 'Cool burns also bring fresh green shoots for animals, clear paths and protect hollow trees.',
-        }),
-        ER.sortTask({
-          trayTitle: 'Fire cards',
-          bins: [
-            { id: 'cool', title: '🌿 Cool (cultural) burn', desc: 'Low, slow, patchy' },
-            { id: 'hot', title: '🔥 Hot wildfire', desc: 'Fast, huge, destructive' },
-          ],
-          cards: [
-            { cat: 'cool', content: 'Lit in the cool early dry season' },
-            { cat: 'cool', content: 'Low flames that leave the tree canopy green' },
-            { cat: 'cool', content: 'Patchy mosaic of burnt and unburnt ground' },
-            { cat: 'cool', content: 'Lit by people who read Country, when the ground is damp' },
-            { cat: 'hot', content: 'Burns hot in the late dry season' },
-            { cat: 'hot', content: 'Spreads fast and wide, pushed by the wind' },
-            { cat: 'hot', content: 'Burns the canopy and kills hollow trees and animals' },
-            { cat: 'hot', content: 'Fed by years of built-up fuel, very hard to stop' },
-          ],
-          onSolved: () => { done.a = true; check(); },
-        }));
+      /* Mission 1: the fire game, two environments */
+      const games = [null, null];
+      const panels = [], btns = [];
+      let active = 0;
+      const showEnv = (k) => {
+        active = k;
+        panels.forEach((p, n) => { p.hidden = n !== k; });
+        btns.forEach((b, n) => { b.classList.toggle('on', n === k); b.setAttribute('aria-selected', n === k ? 'true' : 'false'); });
+      };
+      const updateTicks = () => {
+        btns.forEach((b, n) => { b.querySelector('.burn-tick').textContent = passedEnv[n] ? ' ✅' : ''; b.classList.toggle('ok', passedEnv[n]); });
+      };
+      const onPass = (k) => () => {
+        passedEnv[k] = true;
+        try { updateTicks(); } catch (e) { console.error(e); }
+        if (passedEnv[0] && passedEnv[1]) done.game = true;
+        check();
+      };
+      ENVS.forEach((e, k) => {
+        games[k] = mountFireGame(k, onPass(k));
+        panels.push(el('div', { class: 'burn-envpanel', role: 'tabpanel' }, games[k].node));
+        const b = el('button', { class: 'burn-envtab', type: 'button', role: 'tab', 'aria-selected': 'false' },
+          el('span', {}, `Environment ${k + 1}: ${e.short}`), el('span', { class: 'burn-tick' }));
+        b.addEventListener('click', () => { ER.sfx.tap(); showEnv(k); });
+        btns.push(b);
+      });
+      const envTabs = el('div', { class: 'burn-envtabs', role: 'tablist', 'aria-label': 'Choose an environment' }, ...btns);
+      showEnv(0);
 
-      /* B: the fire game */
-      const game = mountFireGame(() => { done.b = true; check(); });
-      const nodeB = el('div', {},
+      const nodeGame = el('div', {},
         ER.notes({
-          icon: '🔥', title: 'How to play',
+          icon: '📒', title: 'Ranger notes: cool burn or wildfire?',
           points: [
-            { icon: '🔥', text: `You have ${STICKS} fire sticks. Tap the dry grass to light small cool fires. They spread slowly and only burn grass.` },
-            { icon: '🎯', text: 'Goals: keep the camp 🏕️ safe, save most habitat trees 🐨, and leave a patchy mosaic (not too little burnt, not too much).' },
-            { icon: '⚡', text: 'When you press Season ends, lightning starts a hot wildfire at the ⚡ spots on the left.' },
-            { icon: '🧩', text: 'Why a mosaic works: burnt patches have little fuel left, so the wildfire slows down there.' },
-            { icon: '🌿', text: 'Unburnt patches (3 or more grass cells joined together) are safe homes for animals.' },
+            { icon: '🌿', text: 'A cool (cultural) burn is small, slow and low. It is lit in the cooler months, when the ground is damp. It burns grass, not the tree canopy.' },
+            { icon: '🌡️', text: 'A late dry season wildfire is hot, fast and huge. It is pushed by wind, burns the canopy and kills trees and animals.' },
+            { icon: '🍂', text: 'Dry grass is fuel. A cool burn clears fuel, so a later fire has less to burn and slows down.' },
+            { icon: '🧩', text: 'Burns are lit in patches. This mosaic of burnt and unburnt ground gives animals safe islands and stops fire spreading.' },
+            { icon: '👁️', text: 'Knowledge holders read Country (plants, animals, weather, wind) to choose the right fire, at the right time, in the right place.' },
           ],
           tip: 'Model: simplified numbers. Real burning is planned by knowledge holders of each Country. Teachers can invite local Aboriginal knowledge holders or the local AECG.',
         }),
-        game.node);
+        el('p', { class: 'muted small burn-how' }, '🔥 Tap dry grass to light fire sticks. Press ', el('b', {}, 'Season ends'), ' to see lightning start a wildfire. Pass both environments.'),
+        envTabs, ...panels);
 
-      /* C: check the numbers */
+      /* Mission 2: check the numbers */
       let lockDone = false, quizDone = false;
-      const maybeC = () => { if (lockDone && quizDone) { done.c = true; check(); } };
+      const maybeNums = () => { if (lockDone && quizDone) { done.nums = true; check(); } };
       const grid = el('div', { class: 'burn-pic', role: 'img', 'aria-label': 'A grid of 20 cells, 5 across and 4 down. Burnt cells are dark, unburnt cells are green.' },
         PIC.join('').split('').map((ch) => el('span', { class: 'burn-pc ' + (ch === '#' ? 'b' : 'g') }, ch === '#' ? '🔥' : '🌿')));
       const lock = ER.answerLock({
@@ -548,23 +603,22 @@
           { q: 'How many burnt cells would make exactly 40%?', a: 8, tol: 0 },
         ],
         checkText: '🔓 Check my numbers',
-        onSolved: () => { lockDone = true; maybeC(); },
+        onSolved: () => { lockDone = true; maybeNums(); },
       });
-      const quiz = ER.quizSeq(QUIZ.map((q) => Object.assign({ extra: el('span') }, q)), () => { quizDone = true; maybeC(); }, '🧠 Why cool burn?');
-      const nodeC = el('div', {},
+      const quiz = ER.quizSeq(QUIZ.map((q) => Object.assign({ extra: el('span') }, q)), () => { quizDone = true; maybeNums(); }, '🧠 Why cool burn?');
+      const nodeNums = el('div', {},
         el('div', { class: 'card burn-pic-card' },
           el('h4', {}, '🔥 A small burnt patch'),
           el('p', { class: 'muted small' }, '5 cells across and 4 cells down. 🔥 = burnt, 🌿 = unburnt.'), grid),
         lock.node, quiz);
 
       tabs = ER.missionTabs([
-        { id: 'a', icon: '🔎', label: 'Fire types', goal: 'Sort the cards into cool burn or wildfire.', node: nodeA, done: () => done.a },
-        { id: 'b', icon: '🔥', label: 'Light the mosaic', goal: 'Light a cool-burn mosaic that saves the camp and habitat from the wildfire.', node: nodeB, done: () => done.b },
-        { id: 'c', icon: '🧮', label: 'Check the numbers', goal: 'Work out the numbers, then answer the two questions.', node: nodeC, done: () => done.c },
+        { id: 'game', icon: '🔥', label: 'Light the mosaic', goal: 'Light a cool-burn mosaic that saves the people and the Country in both environments.', node: nodeGame, done: () => done.game },
+        { id: 'nums', icon: '🧮', label: 'Check the numbers', goal: 'Work out the numbers, then answer the two questions.', node: nodeNums, done: () => done.nums },
       ]);
       body.append(el('p', { class: 'lead' }, '🔥 Use fire the cool way to care for Country.'), tabs.tabs, tabs.panel);
-      if (ER.DEBUG) ER._burnStation = { done, get solved() { return solved; } };
-      return () => { game.destroy(); };
+      if (ER.DEBUG) ER._burnStation = { done, passedEnv, get solved() { return solved; }, showEnv };
+      return () => { games.forEach((g) => g && g.destroy()); };
     },
   });
 })();

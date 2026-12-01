@@ -8,12 +8,12 @@ Students are junior rangers who must show they understand how Aboriginal and Tor
 
 | Room | What students do | Teaches | Skill |
 |------|------------------|---------|-------|
-| 🔥 Cool Burn | Sort cool burns vs wildfire, then light a mosaic of small patches before a wildfire hits | Cool/cultural burning, mosaic, fuel load, "right fire, right time, right place" | Fire sim, percentages |
-| 🌱 Burn & Grow | Match plants to fire responses, run a seed germination experiment, then find a safe burn interval | Heat/smoke germination, serotiny, fire frequency | Data table, fair testing, chart |
+| 🔥 Cool Burn | Learn from short ranger notes, then light a mosaic of small patches to stop a wildfire in two different environments (a grassy woodland, then a hillside with a town and fire-sensitive palms), then check the numbers | Cool/cultural burning, mosaic, fuel load, protecting what must not burn | Fire sim, percentages |
+| 🌱 Burn & Grow | Match plants to fire responses, run a seed germination experiment, then play fire manager for a Banksia grove: light burns at the right time to keep it alive for 80 years | Heat/smoke germination, serotiny, fire frequency | Data table, fair testing, timing |
 | 🍠 Harvest Rules | Match protocols to reasons, then feed a community for 12 seasons without crashing the patches | Sustainable harvesting, cultural protocols | Sustainable-yield numeracy |
-| 🐟 Fish Traps | Match trap features to purposes, then build a stone fish trap and manage three seasons of runs | Fish traps, seasonal runs, water management | Design sim, counting, percentages |
-| 🗓️ Season Calendar | Read a journal, crack a clue-based logic grid, complete a cloze paragraph | Seasonal calendars read from nature | **Literacy**, inference, logic |
-| 🚜 Farm Makeover | Sort western vs Indigenous practices, then rebuild a farm on a budget, then write recommendations | Applying Indigenous knowledge to modern farming | Budget numeracy |
+| 🐟 Fish Traps | Build stone fish traps on two different rivers (a straight reach, then a braided island river), then work with a catch table | Fish traps, gaps for small fish, seasonal runs, water management | Design sim, counting, percentages |
+| 🗓️ Season Calendar | Read a journal, crack a clue-based logic grid (the Rain Season job is given as a start), complete a cloze paragraph | Seasonal calendars read from nature | **Literacy**, inference, logic |
+| 🚜 Farm Makeover | Sort western vs Indigenous practices, then rebuild a farm on a budget | Applying Indigenous knowledge to modern farming | Budget numeracy |
 
 **The ranger gate** needs all six coded letters, then a knowledge check (sort statements by practice) and a **numbers check** (fresh sums every attempt), then a shift cipher (+3) that spells **CARING**.
 

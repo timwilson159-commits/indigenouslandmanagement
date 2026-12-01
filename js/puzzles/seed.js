@@ -26,45 +26,61 @@
     return a;
   }
 
-  /* ---------- Model C: fire interval, fire-sensitive woody plant ---------- */
-  const PM = { start: 100, startAge: 8, K: 300, mature: 7, seeds: 3, decay: 0.03, G: 0.1, danger: 50, hotEst: 0.6, years: 80, graceFrom: 10 };
-  function fireSim(interval, type) {
-    const hot = type === 'hot', burnt = hot ? 1 : 0.7, est = hot ? PM.hotEst : 1;
+  /* ---------- Model C: grove game, fire-sensitive woody plant (deterministic, yearly steps) ---------- */
+  const PM = { start: 100, startAge: 8, K: 300, mature: 7, seeds: 3, decay: 0.03, G: 0.1, hotEst: 0.6, years: 80, lost: 30, warn: 50, minGap: 2 };
+  function newGrove() {
     const ages = new Array(70).fill(0);
     ages[PM.startAge] = PM.start;
-    let store = PM.start * PM.seeds * 3;
-    const sum = (from) => ages.slice(from).reduce((a, c) => a + c, 0);
-    const pts = [{ t: 0, plants: sum(0), adults: sum(PM.mature), store, fire: false }];
-    for (let t = 1; t <= PM.years; t++) {
-      for (let a = 69; a > 0; a--) ages[a] = (a === 69 ? ages[69] : 0) + ages[a - 1];
-      ages[0] = 0;
-      for (let a = 0; a < 70; a++) ages[a] *= 1 - (a < 7 ? 0.06 : a < 25 ? 0.02 : 0.12);
-      store = Math.min(3000, (store + PM.seeds * sum(PM.mature)) * (1 - PM.decay));
-      let fire = false;
-      if (t % interval === 0) {
-        fire = true;
-        for (let a = 0; a < 70; a++) ages[a] *= 1 - burnt;
-        let seedl = store * burnt * PM.G * est;
-        store -= store * burnt;
-        seedl = Math.max(0, Math.min(seedl, PM.K - sum(0)));
-        ages[0] += seedl;
-      }
-      pts.push({ t, plants: sum(0), adults: sum(PM.mature), store, fire });
-    }
-    return pts;
+    return { ages, store: PM.start * PM.seeds * 3, t: 0, last: -99, fires: [] };
   }
-  function judge(pts) {
-    let min = Infinity;
-    for (let t = PM.graceFrom; t <= PM.years; t++) min = Math.min(min, Math.round(pts[t].plants));
-    return { min, healthy: min >= PM.danger };
+  const total = (s, from = 0) => s.ages.slice(from).reduce((a, c) => a + c, 0);
+  function canBurn(s) { return s.t - s.last >= PM.minGap; }
+  // advance one year; fire = null | 'cool' | 'hot'. Returns what the fire did (or null).
+  function stepGrove(s, fire) {
+    const ages = s.ages;
+    if (fire && !canBurn(s)) fire = null;
+    s.t++;
+    for (let a = 69; a > 0; a--) ages[a] = (a === 69 ? ages[69] : 0) + ages[a - 1];
+    ages[0] = 0;
+    for (let a = 0; a < 70; a++) ages[a] *= 1 - (a < 7 ? 0.06 : a < 25 ? 0.02 : 0.12);
+    s.store = Math.min(3000, (s.store + PM.seeds * total(s, PM.mature)) * (1 - PM.decay));
+    if (!fire) return null;
+    const hot = fire === 'hot', burnt = hot ? 1 : 0.7, est = hot ? PM.hotEst : 1;
+    const youngKilled = total(s, 0) - total(s, PM.mature);
+    const before = total(s);
+    for (let a = 0; a < 70; a++) ages[a] *= 1 - burnt;
+    let seedl = s.store * burnt * PM.G * est;
+    s.store -= s.store * burnt;
+    seedl = Math.max(0, Math.min(seedl, PM.K - total(s)));
+    ages[0] += seedl;
+    s.fires.push(s.t); s.last = s.t;
+    return { type: fire, seedlings: seedl, youngKilled: youngKilled * burnt, killed: before * burnt };
   }
-  function healthyRange(type) {
+  function counts(s) {
+    let seed = 0, young = 0, adult = 0, old = 0;
+    s.ages.forEach((n, a) => { if (a < 3) seed += n; else if (a < PM.mature) young += n; else if (a < 25) adult += n; else old += n; });
+    return { seed, young, adult, old, total: seed + young + adult + old, makers: adult + old, store: s.store };
+  }
+  // null while the grove goes on; otherwise 'win' | 'often' | 'aged'
+  function groveEnd(s) {
+    if (total(s) < PM.lost) return s.last > 0 && s.t - s.last <= 12 ? 'often' : 'aged';
+    return s.t >= PM.years ? 'win' : null;
+  }
+  // strategy(s) -> null | 'cool' | 'hot'. Plays a whole run, returns {end, t}.
+  function playRun(strategy) {
+    const s = newGrove();
+    let end = null;
+    while (!end) { stepGrove(s, strategy(s)); end = groveEnd(s); }
+    return { end, t: s.t, fires: s.fires.length, s };
+  }
+  const everyGap = (n, type) => (s) => (s.t + 1 - Math.max(s.last, 0) >= n ? type : null);
+  function winRange(type) {
     const ok = [];
-    for (let i = 1; i <= 40; i++) if (judge(fireSim(i, type)).healthy) ok.push(i);
+    for (let n = 2; n <= 45; n++) if (playRun(everyGap(n, type)).end === 'win') ok.push(n);
     return ok.length ? [ok[0], ok[ok.length - 1]] : null;
   }
 
-  if (typeof module !== 'undefined') module.exports = { SPECIES, TREATMENTS, germ, countAtWeek, sproutOrder, fireSim, judge, healthyRange, PM };
+  if (typeof module !== 'undefined') module.exports = { SPECIES, TREATMENTS, germ, countAtWeek, sproutOrder, newGrove, stepGrove, counts, groveEnd, playRun, everyGap, winRange, canBurn, PM };
   if (typeof ER === 'undefined') return;
 
   ER.register({
@@ -77,15 +93,16 @@
     fact: 'Smoke water is used in plant nurseries because chemicals in smoke, such as karrikins, trigger many Australian seeds to germinate. Aboriginal and Torres Strait Islander Peoples have long used fire with deep knowledge of which plants on their Country need it.',
     hints: [
       'Mission B: you need ALL four treatments for Wattle, Banksia and Kangaroo grass. Use "Run all 4 trays" to save time, then read your table. For a percentage, divide the germinated seeds by 20 and times by 100.',
-      'Mission C: a Banksia-like plant needs about 7 years to make seed, and fire kills the adult plants. Too many fires and the line drops to zero. Too few and old plants die out. Look for a middle choice where the green line stays above the red danger line. Start with the cool, patchy burn: hot fires are harder on plants, so they need a longer gap.',
+      'Mission C: watch the plant pictures. Only the 🌳 with a 🌰 can make seed, and a fire kills them. Seedlings 🌱 and young plants 🌿 cannot make seed yet. Do not burn straight after the last fire, and do not wait forever either. Cool burns are gentler than hot fires.',
+      'Mission C: the grove picture tells you when it is ready. After a burn, wait while the young plants grow up and the seed-making number climbs. Burn again once most plants are old enough to make seed. If the grove goes bare you were too early, and if the 🌳 look pale and the numbers fall you waited too long.',
     ],
     answerKey() {
       const q = (s, t) => germ(SPECIES.findIndex((x) => x.id === s), TREATMENTS.findIndex((x) => x.id === t));
-      const hr = healthyRange('hot'), cr = healthyRange('cool');
+      const hr = winRange('hot'), cr = winRange('cool');
       return ER.keyList([
         'Mission A: Wattle = heat cracks the hard seed coat; Banksia = woody fruit opens after fire; Grasstree = flowers after fire; Gum tree = resprouts from buds under bark; Rainforest tree = killed by fire, so not burnt.',
         `Mission B (needs all 4 trays for Wattle, Banksia, Kangaroo grass): wattle heat tray = ${q('wattle', 'heat')} of 20 = ${(q('wattle', 'heat') / TRAY) * 100}%; best treatment for Kangaroo grass = Smoke water; Banksia smoke minus none = ${q('banksia', 'smoke')} - ${q('banksia', 'none')} = ${q('banksia', 'smoke') - q('banksia', 'none')} more seeds; fair test = change ONE thing at a time.`,
-        `Mission C: healthy burn gaps (plants stay at ${PM.danger} or more from year ${PM.graceFrom}): hot fire ${hr ? hr[0] + ' to ' + hr[1] : 'none'} years, cool patchy fire ${cr ? cr[0] + ' to ' + cr[1] : 'none'} years. Quiz: (1) runs out of seed and slowly disappears, (2) each kind of plant reacts to fire in its own way, (3) fuel piles up and wildfire risk grows.`,
+        `Mission C (grove game, manual play): the rule is "wait until the young plants are old enough to make seed (about 7 years), then burn". Safe gap between burns for an 80-year run: cool patchy burn about ${cr ? cr[0] + ' to ' + cr[1] : '?'} years, hot fire about ${hr ? hr[0] + ' to ' + hr[1] : '?'} years (a fire needs 2 years of fuel first). Burning every 7 years or less loses the grove, no fire at all loses it by about year 23. Quiz: (1) runs out of seed and dies out, (2) once the young plants could make seed, (3) fuel builds up and wildfires get worse.`,
       ]);
     },
     build(body, api) {
@@ -289,108 +306,236 @@
         el('div', { class: 'card' }, el('h4', {}, '📋 Your results'), status, tableHost, chartHost),
         lockNode);
 
-      /* ======== Mission C: how often to burn? ======== */
-      let typeSel = 'cool', stopC = null;
-      const chart = ER.liveChart({ w: 560, h: 300, xmax: 80, xstep: 10, ymax: 200, ystep: 50, xlabel: 'Time (years)', ylabel: 'Plants in the patch', hlines: [{ y: PM.danger, label: 'Danger line', color: '#d94a2b' }], autoMax: true });
-      const interval = ER.slider({ label: '⏱️ Years between burns', min: 1, max: 40, step: 1, value: 5, unit: ' years' });
-      const fireType = ER.choice({ label: '🔥 Type of fire', value: 'cool', options: [{ v: 'cool', t: '🌿 Cool, patchy burn' }, { v: 'hot', t: '🌋 Hot, big fire' }], onChange: (v) => { typeSel = v; } });
-      const forest = el('div', { class: 'seed-forest' });
-      const live = el('div', { class: 'live-line' }, 'Press Run to burn this patch for 80 years. It starts with 100 plants.');
-      const verdict = el('p', { class: 'feedback', 'aria-live': 'polite' });
-      const runC = el('button', { class: 'btn btn-aqua btn-big', onclick: runFire }, '▶ Run 80 years');
-      function drawForest(p, fire) {
-        const n = Math.max(0, Math.min(16, Math.round(p.plants / 12)));
-        const ad = Math.min(n, Math.round((p.adults / Math.max(p.plants, 1)) * n));
-        forest.replaceChildren(...[
-          fire ? el('span', { class: 'seed-fire' }, '🔥🔥') : null,
-          ...Array.from({ length: n }, (_, i) => el('span', { class: 'seed-tree' }, i < ad ? '🌳' : '🌱')),
-          n === 0 ? el('span', { class: 'seed-bare' }, '🟫 bare ground') : null,
-        ].filter(Boolean));
-      }
-      drawForest({ plants: 100, adults: 100 }, false);
-      function runFire() {
-        if (stopC) stopC();
-        ER.sfx.tap();
-        const iv = interval.get(), ty = typeSel;
-        const pts = fireSim(iv, ty);
-        chart.show([
-          { name: 'All plants', color: '#2e9e4f', pts: pts.map((p) => [p.t, p.plants]) },
-          { name: 'Seed-making plants (age 7+)', color: '#a0622d', dash: true, pts: pts.map((p) => [p.t, p.adults]) },
-        ], 0);
-        verdict.textContent = ''; verdict.className = 'feedback';
-        runC.disabled = true;
-        let i = 0;
-        const fires = [];
-        const extraSvg = () => fires.map((t) => `<line x1="${chart.X(t)}" x2="${chart.X(t)}" y1="${chart.Y(0)}" y2="${chart.Y(0) - 26}" stroke="#e8742a" stroke-width="3"/>`).join('');
-        chart.setExtra('');
-        stopC = ER.play(() => {
-          i++;
-          const p = pts[Math.min(i, PM.years)];
-          if (p.fire) fires.push(p.t);
-          chart.setExtra(extraSvg());
-          chart.setUpTo(i);
-          drawForest(p, p.fire);
-          live.textContent = `Year ${p.t}: ${Math.round(p.plants)} plants` + (p.fire ? '   🔥 FIRE this year' : '');
-          if (i >= PM.years) {
-            stopC = null; runC.disabled = false;
-            const j = judge(pts);
-            if (j.healthy) {
-              ER.say(verdict, `✅ Healthy: the plants always stayed above the danger line (lowest: ${j.min}). ${done.c ? '' : '🔓 Fire questions are open below.'}`, 'good');
-              ER.sfx.good();
-              if (!hasHealthy) { hasHealthy = true; check(); }
-            } else if (iv < (healthyRange(ty) || [13])[0]) {
-              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. Burning this often is a problem: young plants were burnt before they could make seed.${ty === 'hot' ? ' Hot fires also kill more seedlings.' : ''} Try a longer gap.`, 'bad');
-            } else {
-              ER.say(verdict, `⚠️ The plants dropped to ${j.min}. With so few fires, old plants died out before new seedlings came up. Try a shorter gap.`, 'bad');
-            }
-            return false;
+      /* ======== Mission C: how often to burn? (hands-on grove game) ======== */
+      const CELLS = 40, COLS = 10, PER_CELL = PM.K / CELLS;
+      const SLOT = (() => { let x = 12345; const a = Array.from({ length: CELLS }, (_, i) => i); for (let i = a.length - 1; i > 0; i--) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+      const STAGE_ICON = { seed: '🌱', young: '🌿', adult: '🌳', old: '🌳', empty: '' };
+      let g = newGrove(), mode = 'pause', stopC = null, over = null, tries = 1, hold = false, planN = 12, auto = false;
+      const hist = [PM.start];
+      const lastStage = new Array(CELLS).fill('empty');
+
+      const gcells = Array.from({ length: CELLS }, () => el('span', { class: 'seed-gcell st-empty' }));
+      const grove = el('div', { class: 'seed-grove', role: 'img', 'aria-label': 'A grove of bush plants. Each picture is one patch of plants.' }, gcells);
+      const flames = el('div', { class: 'seed-flames', 'aria-hidden': 'true' });
+      const resultTitle = el('div', { class: 'seed-restitle' });
+      const resultText = el('p', { class: 'seed-restext' });
+      const retryBtn = el('button', { type: 'button', class: 'btn btn-aqua btn-big', onclick: () => resetGrove() }, '🔄 Try again');
+      const result = el('div', { class: 'seed-result', hidden: true, 'aria-live': 'polite' }, resultTitle, resultText, retryBtn);
+      const stage = el('div', { class: 'seed-gstage' }, grove, flames, result);
+
+      const yearEl = el('b', { class: 'seed-year' }, '0');
+      const yearBar = el('i', { style: { width: '0%' } });
+      const healthBar = el('i', { style: { width: '0%' } });
+      const healthTxt = el('span', { class: 'seed-healthtxt' }, '');
+      const stMakers = el('b', {}, '0'), stYoung = el('b', {}, '0'), stSeed = el('b', {}, '0'), stTries = el('b', {}, '1');
+      const news = el('p', { class: 'seed-news', 'aria-live': 'polite' }, 'Press ▶ Play and watch the grove grow. You decide when to burn.');
+      const spark = el('div', { class: 'seed-spark' });
+
+      const playBtn = el('button', { type: 'button', class: 'btn btn-light seed-tbtn', onclick: () => setMode('play') }, '▶ Play');
+      const fastBtn = el('button', { type: 'button', class: 'btn btn-light seed-tbtn', onclick: () => setMode('fast') }, '⏩ Fast');
+      const pauseBtn = el('button', { type: 'button', class: 'btn btn-light seed-tbtn', onclick: () => setMode('pause') }, '⏸ Pause');
+      const stepBtn = el('button', { type: 'button', class: 'btn btn-light seed-tbtn', onclick: () => { setMode('pause'); advance(null); } }, '⏭ +1 year');
+      const coolBtn = el('button', { type: 'button', class: 'btn btn-aqua btn-big seed-fbtn', onclick: () => lightFire('cool') }, '🔥 Light a cool burn');
+      const hotBtn = el('button', { type: 'button', class: 'btn btn-light seed-fbtn seed-hotbtn', onclick: () => lightFire('hot') }, '🌋 Hot fire');
+      const timeBtns = { play: playBtn, fast: fastBtn, pause: pauseBtn };
+
+      function drawGrid(c) {
+        const list = [];
+        const bounds = [['old', c.old], ['adult', c.adult], ['young', c.young], ['seed', c.seed]];
+        let cum = 0, done = 0;
+        bounds.forEach(([k, n]) => { cum += n; const upto = Math.min(CELLS, Math.round(cum / PER_CELL)); for (; done < upto; done++) list.push(k); });
+        const want = new Array(CELLS).fill('empty');
+        list.forEach((k, i) => { want[SLOT[i]] = k; });
+        want.forEach((k, i) => {
+          const cell = gcells[i];
+          if (k !== lastStage[i]) {
+            cell.className = 'seed-gcell st-' + k;
+            cell.textContent = STAGE_ICON[k];
+            if (k === 'seed') { void cell.offsetWidth; cell.classList.add('pop'); }
+            lastStage[i] = k;
           }
-        }, 45);
+        });
       }
+      function spk() {
+        const W = 400, H = 64, n = PM.years, X = (t) => (t / n) * W, Y = (v) => H - 4 - Math.min(1, v / 300) * (H - 10);
+        let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Small picture of the number of plants over the years, with orange marks for fire years"><line x1="0" x2="${W}" y1="${Y(PM.warn)}" y2="${Y(PM.warn)}" stroke="#d9a441" stroke-dasharray="4 4"/><line x1="0" x2="${W}" y1="${Y(PM.lost)}" y2="${Y(PM.lost)}" stroke="#d94a2b" stroke-dasharray="4 4"/>`;
+        g.fires.forEach((t) => { s += `<line x1="${X(t)}" x2="${X(t)}" y1="${H}" y2="${H - 16}" stroke="#e8742a" stroke-width="4"/>`; });
+        s += `<polyline fill="none" stroke="#2e9e4f" stroke-width="2.5" stroke-linejoin="round" points="${hist.map((v, t) => X(t).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/></svg>`;
+        spark.innerHTML = s;
+      }
+      function render() {
+        const c = counts(g);
+        yearEl.textContent = String(g.t);
+        yearBar.style.width = (g.t / PM.years) * 100 + '%';
+        stMakers.textContent = String(Math.round(c.makers));
+        stYoung.textContent = String(Math.round(c.seed + c.young));
+        stSeed.textContent = String(Math.round(c.store / 10));
+        stTries.textContent = String(tries);
+        healthBar.style.width = Math.min(100, (c.total / 150) * 100) + '%';
+        healthBar.className = c.total < PM.lost + 10 ? 'bad' : c.total < PM.warn ? 'warn' : '';
+        healthTxt.textContent = `${Math.round(c.total)} plants` + (c.total < PM.warn ? ' (getting low)' : '');
+        if (!hold) drawGrid(c);
+        grove.classList.toggle('seed-dim', false);
+        const can = !over && canBurn(g);
+        coolBtn.disabled = hotBtn.disabled = !can;
+        coolBtn.textContent = !over && !can ? '🍂 Fuel is building up…' : '🔥 Light a cool burn';
+        stepBtn.disabled = !!over;
+        Object.keys(timeBtns).forEach((k) => { timeBtns[k].classList.toggle('on', mode === k); timeBtns[k].disabled = !!over; });
+        spk();
+      }
+      function flameShow(kind) {
+        const hot = kind === 'hot';
+        flames.className = 'seed-flames on ' + (hot ? 'hot' : 'cool');
+        flames.replaceChildren(...Array.from({ length: CELLS }, (_, i) => {
+          const col = i % COLS;
+          const skip = !hot && ((i * 7 + 3) % 5 < 2);
+          return el('span', { style: { animationDelay: col * 70 + 'ms' } }, skip ? '' : '🔥');
+        }));
+        later(() => { flames.className = 'seed-flames'; flames.replaceChildren(); }, 1700);
+      }
+      function setMode(m) {
+        if (over) return;
+        mode = m;
+        if (stopC) { stopC(); stopC = null; }
+        if (m !== 'pause') stopC = ER.play(() => { tick(); }, m === 'fast' ? 105 : 420);
+        if (m === 'pause') auto = false;
+        ER.sfx.tap();
+        render();
+      }
+      function tick() {
+        let f = null;
+        if (auto && g.t + 1 - Math.max(g.last, 0) >= planN) f = 'cool';
+        advance(f);
+      }
+      function lightFire(kind) {
+        if (over || !canBurn(g)) return;
+        auto = false;
+        advance(kind);
+      }
+      function advance(fire) {
+        if (over) return;
+        const res = stepGrove(g, fire);
+        hist.push(Math.round(counts(g).total));
+        if (res) {
+          flameShow(res.type);
+          hold = true;
+          later(() => { hold = false; render(); }, 750);
+          ER.sfx.tap();
+          const hotTxt = res.type === 'hot' ? 'Hot fire' : 'Cool burn';
+          const sad = res.youngKilled >= 15;
+          news.textContent = `🔥 ${hotTxt} in year ${g.t}! ${Math.round(res.killed)} plants burnt` + (sad ? `, and ${Math.round(res.youngKilled)} of them were too young to have made seed. ` : '. ') + `Seed was released: ${Math.round(res.seedlings)} new seedlings are sprouting.`;
+          news.className = 'seed-news' + (sad ? ' bad' : '');
+        } else if (!over && g.t % 5 === 0) {
+          const c = counts(g);
+          if (c.total < PM.warn) { news.textContent = '⚠️ The grove is getting small. Look at the plants: what does it need?'; news.className = 'seed-news bad'; }
+        }
+        const end = groveEnd(g);
+        render();
+        if (end) finish(end, !!res);
+      }
+      function finish(end, afterFire) {
+        over = end;
+        if (stopC) { stopC(); stopC = null; }
+        mode = 'pause'; auto = false;
+        const show = () => {
+          hold = false; render();
+          result.hidden = false;
+          result.className = 'seed-result ' + (end === 'win' ? 'win' : 'lose');
+          if (end === 'win') {
+            resultTitle.textContent = '🎉 A healthy grove for 80 years!';
+            resultText.textContent = hasHealthy && done.c ? 'Well done. You kept the grove going.' : '🔓 The fire questions are open below.';
+            ER.sfx.good();
+            if (!hasHealthy) { hasHealthy = true; check(); }
+          } else if (end === 'often') {
+            resultTitle.textContent = '🔥 The grove has been lost';
+            resultText.textContent = 'The fires came too close together. Young plants were burnt before they could make seed, so the seed ran out.';
+          } else {
+            resultTitle.textContent = '🍂 The grove has been lost';
+            resultText.textContent = 'With no fire, the old plants died out and no new seed was released.';
+          }
+          if (end !== 'win') ER.sfx.bad && ER.sfx.bad();
+          retryBtn.textContent = end === 'win' ? '🔄 Play again' : '🔄 Try again';
+          try { if (end !== 'win') retryBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+          render();
+        };
+        if (afterFire) later(show, 900); else show();
+      }
+      function resetGrove() {
+        if (stopC) { stopC(); stopC = null; }
+        if (over) tries++;
+        g = newGrove(); over = null; mode = 'pause'; auto = false; hold = false;
+        hist.length = 0; hist.push(PM.start);
+        lastStage.fill('empty');
+        result.hidden = true; flames.className = 'seed-flames'; flames.replaceChildren();
+        news.textContent = 'New grove! Press ▶ Play and watch the plants grow.'; news.className = 'seed-news';
+        ER.sfx.tap();
+        render();
+      }
+      // plan mode (autopilot)
+      const planVal = el('b', { class: 'seed-planval' }, String(planN));
+      const planMinus = el('button', { type: 'button', class: 'btn btn-light seed-step', 'aria-label': 'One year less between burns', onclick: () => { planN = Math.max(2, planN - 1); planVal.textContent = String(planN); } }, '−');
+      const planPlus = el('button', { type: 'button', class: 'btn btn-light seed-step', 'aria-label': 'One year more between burns', onclick: () => { planN = Math.min(40, planN + 1); planVal.textContent = String(planN); } }, '+');
+      const autoBtn = el('button', { type: 'button', class: 'btn btn-light seed-tbtn', onclick: () => { resetGrove(); auto = true; news.textContent = `🤖 Autopilot: a cool burn every ${planN} years.`; setMode('fast'); } }, '🤖 Autopilot');
+      const planBox = el('details', { class: 'seed-plan' }, el('summary', {}, '📅 Plan mode: set a burn rhythm instead'),
+        el('div', { class: 'seed-planrow' }, el('span', {}, 'Burn every'), planMinus, planVal, planPlus, el('span', {}, 'years'), autoBtn),
+        el('p', { class: 'muted small' }, 'Autopilot restarts the grove and lights a cool burn on your rhythm. Fire is more fun when YOU choose the moment.'));
+
       const notesC = ER.notes({
-        icon: '📈', title: 'Ranger notes: fire gaps',
+        icon: '🔥', title: 'Ranger notes: fire and the grove',
         points: [
-          { icon: '🌰', text: 'This plant is Banksia-like. Fire kills the adults, and the burnt cones release seed.' },
-          { icon: '⏳', text: 'A seedling needs about 7 years before it makes seed.' },
-          { icon: '🔥', text: 'Burn too often: plants are burnt before they set seed, and they disappear.' },
-          { icon: '🍂', text: 'Burn too rarely: old plants die and fuel builds up, so wildfires get worse.' },
+          { icon: '⏳', text: 'A seedling needs years of growing before it can make seed.' },
+          { icon: '🌰', text: 'Fire kills the adult plants, but burnt cones drop seed that sprouts after the fire.' },
+          { icon: '⚠️', text: 'Burn at the wrong time and the young plants are wiped out before they make seed.' },
+          { icon: '🍂', text: 'Too little fire and the old plants die with no new seed. Cool, patchy burns are gentler than hot fires.' },
         ],
-        tip: 'Goal: find a gap between burns that keeps the green line above the red danger line (half the starting plants) for the whole run, from year 10 on.',
+        tip: 'Real fire plans are made by knowledge holders for their own Country. Here you only get a simple picture of why timing matters.',
       });
       // each question gets an empty `extra` node: core quizSeq prints the text "null" when `extra` is missing
       quiz = ER.quizSeq([
         { q: 'A fire-sensitive plant needs about 7 years to make seed. What happens if it is burnt every 3 years?',
-          opts: ['It runs out of seed and slowly disappears', 'It makes more seed with every new fire', 'It grows back stronger each time it burns', 'Nothing changes, because fire is natural'],
-          a: 'It runs out of seed and slowly disappears' },
-        { q: 'Why do Aboriginal and Torres Strait Islander Peoples choose what to burn place by place?',
-          opts: ['Each kind of plant reacts to fire in its own way', 'Every plant in Australia needs fire in order to grow', 'Fire is only ever used to scare animals away from camp', 'Smoke is only useful for cooking and keeping warm'],
-          a: 'Each kind of plant reacts to fire in its own way' },
+          opts: ['It runs out of seed and dies out', 'It makes more seed with every new fire', 'It grows back stronger each time it burns', 'Nothing changes, because fire is natural'],
+          a: 'It runs out of seed and dies out' },
+        { q: 'In the grove game, when was the best time to light a burn?',
+          opts: ['Once the young plants could make seed', 'As soon as the last fire had cooled down', 'Every single year so fuel never builds up', 'Never, because fire only ever harms plants'],
+          a: 'Once the young plants could make seed' },
         { q: 'What can happen to an area that is never burnt?',
-          opts: ['Fuel piles up and wildfire risk grows', 'The soil turns to sand within weeks', 'All seeds sprout at once without fire', 'Nothing at all, fire is never needed'],
-          a: 'Fuel piles up and wildfire risk grows' },
+          opts: ['Fuel builds up and wildfires get worse', 'The soil turns to sand within a few weeks', 'All the seeds sprout at once without fire', 'Nothing happens, because fire is never needed'],
+          a: 'Fuel builds up and wildfires get worse' },
       ].map((q) => Object.assign({ extra: el('span') }, q)), () => { done.c = true; check(); }, '🧠 Fire question');
-      quizNote = el('p', { class: 'muted small seed-quiznote' }, '🔒 Find a healthy fire gap to unlock the questions.');
+      quizNote = el('p', { class: 'muted small seed-quiznote' }, '🔒 Win the grove game to unlock the questions.');
 
       const nodeC = el('div', { class: 'seed-pane' },
         el('div', { class: 'seed-model' }, '🔬 Model: simplified numbers. Real fire plans are made by knowledge holders for their own Country. Teachers can invite local Aboriginal knowledge holders (for example through the local AECG).'),
+        el('div', { class: 'seed-goal' }, '🎯 ', el('b', {}, 'You are the fire manager. '), 'Keep the grove alive for ', el('b', {}, '80 years'), '. Press Play, then light a burn when ', el('b', {}, 'YOU'), ' think the grove is ready.'),
+        el('div', { class: 'card sim-card seed-game' },
+          el('div', { class: 'seed-top' },
+            el('div', { class: 'seed-yearbox' }, '📅 Year ', yearEl, ' of ', String(PM.years), el('span', { class: 'seed-bar' }, yearBar)),
+            el('div', { class: 'seed-healthbox' }, '🌿 Grove: ', healthTxt, el('span', { class: 'seed-bar seed-hbar' }, healthBar, el('u', { class: 'seed-m50', title: 'Low' }), el('u', { class: 'seed-m30', title: 'Lost' })))),
+          stage,
+          el('div', { class: 'seed-legend' }, el('span', {}, '🌱 seedling'), el('span', {}, '🌿 young'), el('span', { class: 'seed-lg-adult' }, '🌳 makes seed'), el('span', { class: 'seed-lg-old' }, '🌳 old, dying')),
+          el('div', { class: 'seed-stats' },
+            el('div', {}, '🌳 Plants old enough to make seed: ', stMakers),
+            el('div', {}, '🌱 Seedlings and young plants: ', stYoung),
+            el('div', {}, '🌰 Seed in the soil: ', stSeed),
+            el('div', { class: 'seed-tries' }, 'Try number ', stTries)),
+          news,
+          el('div', { class: 'seed-ctl' }, el('div', { class: 'seed-ctlrow' }, el('b', {}, '⏱️ Time'), playBtn, fastBtn, pauseBtn, stepBtn),
+            el('div', { class: 'seed-ctlrow' }, el('b', {}, '🔥 Fire'), coolBtn, hotBtn)),
+          el('div', { class: 'seed-sparkwrap' }, el('span', { class: 'muted small' }, 'Plants over time (orange marks = fires; dashed lines = low and lost)'), spark),
+          planBox),
         notesC,
-        el('div', { class: 'card sim-card' },
-          el('h4', {}, '🎛️ Fire plan for one patch of Country'),
-          el('div', { class: 'controls-grid' }, interval.node, fireType.node),
-          el('div', { class: 'row-center' }, runC),
-          verdict, live, forest, chart.node, chart.legend()),
         quizNote, quiz);
 
       tabs = ER.missionTabs([
         { id: 'a', icon: '🌰', label: 'Meet the seeds', goal: 'Match each plant to how it responds to fire.', node: nodeA, done: () => done.a },
         { id: 'b', icon: '🧪', label: 'Seed lab', goal: 'Run the germination trays, then use your data to open the lock.', node: nodeB, done: () => done.b },
-        { id: 'c', icon: '🔥📈', label: 'How often to burn?', goal: 'Find a healthy gap between burns, then answer the questions.', node: nodeC, done: () => done.c && hasHealthy },
+        { id: 'c', icon: '🔥📈', label: 'How often to burn?', goal: 'Light burns at the right time to keep the grove alive, then answer the questions.', node: nodeC, done: () => done.c && hasHealthy },
       ]);
 
       body.append(el('p', { class: 'lead' }, '🌱 Fire can wake seeds up. Test it, then plan the burns!'), tabs.tabs, tabs.panel);
-      refreshSel(); renderData(); refreshC();
+      refreshSel(); renderData(); refreshC(); render();
 
-      if (ER.DEBUG) ER._seed = { results, runOne: (s, t) => runOne(s, t, 5), fireSim, judge, healthyRange, done, get hasHealthy() { return hasHealthy; } };
+      if (ER.DEBUG) ER._seed = { results, runOne: (s, t) => runOne(s, t, 5), done, advance, resetGrove, lightFire, setMode, get g() { return g; }, get over() { return over; }, get hasHealthy() { return hasHealthy; } };
 
       return () => {
         queueCancel = true;

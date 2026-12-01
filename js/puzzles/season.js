@@ -118,9 +118,10 @@
         const sa = mkSel(ACTS, s.name + ' job');
         const sg = mkSel(SIGNS, s.name + ' sign');
         selA.push(sa); selG.push(sg);
+        if (i === 0) { sa.value = String(SOL_ACT[0]); sa.disabled = true; sa.classList.add('given'); }
         return el('div', { class: 'season-cell sc-' + s.id },
           el('div', { class: 'season-cell-h' }, el('span', { class: 'season-big' }, s.emoji), el('b', {}, s.name), el('small', {}, s.wet ? 'wet' : 'dry')),
-          el('label', {}, el('span', {}, 'Job'), sa), el('label', {}, el('span', {}, 'Sign'), sg),
+          el('label', {}, el('span', {}, 'Job'), sa, i === 0 ? el('small', { class: 'season-given' }, '🔒 given to get you started') : null), el('label', {}, el('span', {}, 'Sign'), sg),
           el('span', { class: 'season-arrow', 'aria-hidden': 'true' }, i < 3 ? '➜' : '↩'));
       });
       const clueList = el('ol', { class: 'season-clues' }, CLUES.map((c, i) => {
@@ -144,19 +145,19 @@
         if (empty) { ER.sfx.bad(); ER.say(fbB, `Fill every choice first (${empty} still empty).`, 'bad'); return; }
         const av = selA.map((s) => +s.value), gv = selG.map((s) => +s.value);
         if (new Set(av).size < 4 || new Set(gv).size < 4) { ER.sfx.bad(); ER.say(fbB, 'Each job and each sign is used exactly once, one per season.', 'bad'); return; }
-        const right = av.filter((v, i) => v === SOL_ACT[i]).length + gv.filter((v, i) => v === SOL_SIGN[i]).length;
-        if (right === 8) {
+        const right = av.filter((v, i) => i > 0 && v === SOL_ACT[i]).length + gv.filter((v, i) => v === SOL_SIGN[i]).length; // Rain's job is given
+        if (right === 7) {
           done.b = true;
           ER.sfx.good();
           [...selA, ...selG].forEach((s) => (s.disabled = true));
           gridB.classList.add('solved');
           btnB.hidden = true;
-          ER.say(fbB, '✅ Calendar cracked! All 8 choices are right.', 'good');
+          ER.say(fbB, '✅ Calendar cracked! All 7 choices are right.', 'good');
           check();
         } else {
           ER.sfx.bad();
           ER.shake(gridB);
-          ER.say(fbB, `${right} of 8 choices are right. Use the clues again.`, 'bad');
+          ER.say(fbB, `${right} of 7 choices are right. Use the clues again.`, 'bad');
           ER.cooldown(btnB, 6);
         }
       });
@@ -164,7 +165,7 @@
         el('div', { class: 'card' },
           el('h4', {}, '🔍 Crack the calendar'),
           modelNote('This is a different example place from the journal.'),
-          el('p', {}, 'Give each season ', el('b', {}, 'one job'), ' and ', el('b', {}, 'one sign'), '. Each job and sign is used once (a red box means you used it twice). The seasons loop, so after ', el('b', {}, 'Hot'), ' comes ', el('b', {}, 'Rain'), ' again.'),
+          el('p', {}, 'Give each season ', el('b', {}, 'one job'), ' and ', el('b', {}, 'one sign'), '. The Rain Season job is given to get you started. Each job and sign is used once (a red box means you used it twice). The seasons loop, so after ', el('b', {}, 'Hot'), ' comes ', el('b', {}, 'Rain'), ' again.'),
           gridB, el('div', { class: 'row-center' }, btnB), fbB),
         el('div', { class: 'card' },
           el('h4', {}, '📋 Clues'),

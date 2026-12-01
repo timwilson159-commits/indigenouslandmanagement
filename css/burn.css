@@ -1,4 +1,15 @@
 /* Cool Burn room: earthy palette. All classes prefixed .burn- */
+/* environment sub-tabs */
+.burn-envtabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.burn-envtab { flex: 1 1 200px; min-height: 46px; padding: 8px 14px; font: inherit; font-weight: 700; color: #5a3b22; background: #fff4dc; border: 3px solid #c9a24a; border-radius: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.burn-envtab:hover { background: #ffecc0; }
+.burn-envtab.on { background: #5a3b22; color: #fff4dc; border-color: #3b2a1e; box-shadow: 0 3px 0 rgba(60, 35, 15, 0.35); }
+.burn-envtab.ok:not(.on) { border-color: #15803d; background: #effff4; color: #0d4a24; }
+.burn-envtab:focus-visible { outline: 4px solid var(--sun); outline-offset: 2px; }
+.burn-envpanel[hidden] { display: none; }
+.burn-blurb { margin: 0; color: #5a3b22; }
+.burn-how { margin: 8px 0 0; }
+.burn-wind { font-size: 1rem; color: #3b5f86; }
 .burn-game { display: grid; gap: 8px; }
 .burn-bar { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; background: #fff4dc; border: 3px solid #c9a24a; border-radius: 14px; padding: 8px 14px; }
 .burn-stat { display: flex; flex-direction: column; gap: 2px; }

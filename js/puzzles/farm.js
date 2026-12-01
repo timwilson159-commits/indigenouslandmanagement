@@ -112,23 +112,6 @@
     west: ['Growing one crop across the whole farm', 'Keeping hard-hoofed, non-native stock in the paddock all year', 'Building a dam across the creek to store water', 'Eating the same foods all year, trucked in from far away'],
     ind: ['Lighting small, patchy cool burns in the cooler months', 'Harvesting foods in season, then resting the patch', 'Fish traps that work with the natural flow of the water', 'Planting many native species together'],
   };
-  const SENT = [
-    { a: ['plant many native species together', 'grow a single crop across every paddock', 'keep stock in one paddock all year', 'buy more pumps to take creek water'], ai: 0,
-      b: ['cared for many native plants on Country', 'built stone traps to catch fish', 'shared a harvest using kinship rules', 'read the seasons from plants and animals'], bi: 0,
-      c: ['roots hold soil and wildlife has homes', 'pests spread fast and the soil blows away', 'water is used up faster than it comes in', 'the land never gets any time to recover'], ci: 0 },
-    { a: ['use small, cool burns in the cooler months', 'burn the whole farm all at once in summer', 'let dry grass keep building up for years', 'stop all burning anywhere on the farm for good'], ai: 0,
-      b: ['lit small patchy fires in cool weather', 'replanted tubers back into the ground', 'built stone traps to catch fish', 'rested a patch so food could recover'], bi: 0,
-      c: ['less fuel means later fires stay small and cool', 'more fuel means later fires burn hotter and wilder', 'fire burns the canopy off every tree each year', 'all the wildlife is pushed out of the area'], ci: 0 },
-    { a: ['fence stock from the creek and plant a buffer', 'let cattle drink wherever they like in the creek', 'dam the creek to store more water for crops', 'clear all the trees right to the water edge'], ai: 0,
-      b: ['kept banks planted and let water flow in season', 'lit small patchy fires in cool weather', 'rested a patch so food could recover', 'read the seasons from plants and animals'], bi: 0,
-      c: ['water stays clean and fish and birds survive', 'the creek dries out faster every summer', 'mud and manure wash straight into the creek', 'fish are cut off from the water further upstream'], ci: 0 },
-  ];
-  const QUIZ = [{
-    q: 'A farmer wants fewer large, hot wildfires. Which idea borrows from Indigenous land management?',
-    opts: ['Use small cool burns led by knowledge holders', 'Let dry grass build up for many years in a row', 'Clear every tree off the property to remove fuel', 'Burn the whole farm once in the late dry season'],
-    a: 'Use small cool burns led by knowledge holders',
-  }];
-
   ER.register({
     id: 'farm', title: 'Farm Makeover', icon: '🚜', kind: 'game',
     tagline: 'Use Country knowledge to make a farm more sustainable',
@@ -145,20 +128,16 @@
         'Mission A, Western farm practices: ' + SORT.west.join('; ') + '.',
         'Mission A, Indigenous land management ideas: ' + SORT.ind.join('; ') + '.',
         'Mission B, many builds win. Fire safety needs a big boost: either the cool-burn program, or firebreaks plus a grazing rotation. Add a mix of creek, soil and wildlife helpers. Never buy the pumps or clear the trees. Examples: ' + ex.map((e) => '[' + nm(e) + ']').join(' or ') + '.',
-        'Mission C, sentence 1: plant many native species together / cared for many native plants on Country / roots hold soil and wildlife has homes.',
-        'Mission C, sentence 2: use small, cool burns in the cooler months / lit small patchy fires in cool weather / less fuel means later fires stay small and cool.',
-        'Mission C, sentence 3: fence stock from the creek and plant a buffer / kept banks planted and let water flow in season / water stays clean and fish and birds survive.',
-        'Quiz: use small cool burns led by knowledge holders.',
       ]);
     },
     build(body, api) {
       const { el } = ER;
-      const done = { a: false, b: false, c: false };
+      const done = { a: false, b: false };
       const timers = [];
       let solvedOnce = false, tabs = null;
       const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
       const check = () => {
-        if (done.a && done.b && done.c && !solvedOnce) { solvedOnce = true; api.solve(); }
+        if (done.a && done.b && !solvedOnce) { solvedOnce = true; api.solve(); }
         try { if (tabs) tabs.refresh(); } catch (e) { console.error(e); }
       };
 
@@ -350,49 +329,9 @@
         grid);
       refresh();
 
-      /* ---- Mission C ---- */
-      const hostC = el('div', { class: 'farm-c' });
-      const sels = [];
-      const sentCard = el('div', { class: 'card farm-sent' }, el('h4', {}, '✍️ Build 3 recommendations'));
-      SENT.forEach((s, si) => {
-        const mk = (arr, idx, tag) => {
-          const order = ER.shuffle(arr.map((t, i) => ({ t, ok: i === idx })));
-          const sl = el('select', { 'aria-label': 'Sentence ' + (si + 1) + ' ' + tag }, el('option', { value: '' }, 'choose...'), order.map((o) => el('option', { value: o.ok ? 'ok' : 'no' }, o.t)));
-          sels.push(sl); return sl;
-        };
-        sentCard.append(el('p', { class: 'farm-sentence' }, el('b', {}, (si + 1) + '. '), 'Farmers could ', mk(s.a, s.ai, 'part 1'), ' because Indigenous land managers ', mk(s.b, s.bi, 'part 2'), ' so ', mk(s.c, s.ci, 'part 3'), el('span', { class: 'farm-dot' }, '.')));
-      });
-      const cfb = el('p', { class: 'feedback', 'aria-live': 'polite' });
-      const cbtn = el('button', { class: 'btn btn-aqua btn-big', type: 'button' }, '✔ Check my recommendations');
-      let sentOk = false, quizOk = false;
-      const quizHost = el('div', { class: 'farm-quiz' });
-      const cdone = () => { if (sentOk && quizOk) { done.c = true; check(); } };
-      cbtn.addEventListener('click', () => {
-        const empty = sels.filter((s) => !s.value).length;
-        if (empty) { ER.sfx.bad(); ER.say(cfb, `Choose an option in every box first (${empty} still empty).`, 'bad'); return; }
-        const right = sels.filter((s) => s.value === 'ok').length;
-        if (right === sels.length) {
-          sentOk = true; sels.forEach((s) => (s.disabled = true)); cbtn.hidden = true; ER.sfx.good();
-          ER.say(cfb, '✅ All recommendations are correct! One last question.', 'good');
-          quizHost.hidden = false; cdone();
-        } else {
-          ER.sfx.bad(); ER.shake(sentCard); ER.cooldown(cbtn, 5);
-          ER.say(cfb, `${right} of ${sels.length} choices are correct. Rethink the ones you are least sure about.`, 'bad');
-        }
-      });
-      quizHost.hidden = true;
-      quizHost.append(ER.quizSeq(QUIZ, () => { quizOk = true; cdone(); }, '🧠 Final question'));
-      hostC.append(
-        ER.notes({ title: 'Ranger notes: good recommendations', open: false, points: [
-          { icon: '🔗', text: 'A good recommendation links an idea to a reason: soil, water, wildlife or fire risk.' },
-          { icon: '🌱', text: 'Borrow ideas that work with Country: many native plants, cool burns, rest periods, flowing water.' },
-        ] }),
-        sentCard, el('div', { class: 'row-center' }, cbtn), cfb, quizHost);
-
       tabs = ER.missionTabs([
         { id: 'a', icon: '⚖️', label: 'Spot the difference', goal: 'Sort each practice into the right box.', node: hostA, done: () => done.a },
         { id: 'b', icon: '🚜', label: 'Farm makeover', goal: 'Spend your budget to make the farm sustainable and profitable.', node: hostB, done: () => done.b },
-        { id: 'c', icon: '✍️', label: 'My recommendation', goal: 'Complete the sentences, then answer one question.', node: hostC, done: () => done.c },
       ]);
       body.append(el('p', { class: 'lead' }, '🚜 Help this farm borrow ideas from caring for Country.'), tabs.tabs, tabs.panel);
 
